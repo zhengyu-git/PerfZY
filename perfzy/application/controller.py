@@ -49,6 +49,8 @@ from ..runtime_paths import WORK_ROOT
 from .charts import (build_chart_catalog, build_metric_catalog, core_index,
                      group_key_for_metric, groups_with_data, metric_available)
 from .preferences import Preferences, VALID_SCREENSHOT_WIDTHS
+from .deep_analysis import DeepAnalysisController
+from .weak_network import WeakNetworkController
 from .device_presentation import present_device
 from .metric_status import update_windows_status, update_ios_status, update_android_status
 
@@ -121,6 +123,7 @@ class AppController(QObject):
         self._target_models = []
         self._selected_device = -1
         self._selected_target = -1
+        self._deep_analysis = DeepAnalysisController(self, WORK_ROOT)
         self._viewing_platform: Platform | None = None
         self._pre_view_selection: dict[Platform, set[str]] | None = None
         self._pre_view_visible_charts: set[str] | None = None
@@ -239,6 +242,7 @@ class AppController(QObject):
         self.recoveryReady.connect(self._accept_recovery)
         self.stateChanged.connect(self._record_status_log)
         self._record_status_log()
+        self._weak_network = WeakNetworkController(self, WORK_ROOT)
         if history_only:
             return
         self.refreshSessionRecords()
@@ -1678,6 +1682,7 @@ class AppController(QObject):
         method = getattr(self._collector, 'diagnostics', None)
         health['collector'] = method() if callable(method) else {}
         health['measurement_notes'] = collection_quality_notes(health['collector'])
+        health['weak_network'] = self._weak_network.capture_snapshot()
         health['provenance'] = metric_provenance(self._current_platform(), self._active_metric_keys(),
                                                 health['collector'].get('process_scope'), collector_details=health['collector'])
         health['window_targets'] = {
@@ -1726,6 +1731,12 @@ class AppController(QObject):
 
     @Property(bool, notify=stateChanged)
     def collecting(self): return self._collecting
+
+    @Property(QObject, constant=True)
+    def deepAnalysis(self): return self._deep_analysis
+
+    @Property(QObject, constant=True)
+    def weakNetwork(self): return self._weak_network
 
     @Property(bool, notify=stateChanged)
     def collectionStarting(self): return self._starting_collection
@@ -1814,6 +1825,7 @@ class AppController(QObject):
 
     @Slot()
     def refreshDevices(self):
+        if hasattr(self, '_weak_network') and self._weak_network.busy: return
         if self._collecting:
             self._notify("采集中无法刷新设备", "请先停止当前采集，再刷新设备列表。当前设备和应用不会被改变。")
             return
@@ -1886,6 +1898,7 @@ class AppController(QObject):
 
     @Slot(int)
     def selectDevice(self, index):
+        if self._weak_network.busy: return
         if self._collecting or self._busy or not 0 <= index < len(self._device_models): return
         self._reset_window_targets()
         if self._viewing_platform is not None:
@@ -1899,6 +1912,7 @@ class AppController(QObject):
 
     @Slot()
     def refreshTargets(self):
+        if self._weak_network.busy: return
         if self._collecting:
             self._notify("采集中无法刷新应用", "请先停止当前采集，再刷新应用列表。当前设备和应用不会被改变。")
             return
@@ -1943,6 +1957,7 @@ class AppController(QObject):
 
     @Slot(int)
     def selectTarget(self, index):
+        if self._weak_network.busy: return
         if self._collecting or self._busy or self._starting_collection:
             return
         if 0 <= index < len(self._target_models):
@@ -2158,6 +2173,8 @@ class AppController(QObject):
     @Slot()
     def toggleCollection(self):
         self.cancelWindowPick()
+        if self._collecting and self._weak_network.stop_for_capture():
+            return
         if self._collecting:
             # Device/transport failures also stop through this path. Finalize an
             # active mark rather than silently losing it during emergency save.
@@ -2287,6 +2304,9 @@ class AppController(QObject):
             self._notify("无法开始采集", "设备或目标应用无效，请重新选择后重试。")
             return
         device, target = self._device_models[self._selected_device], self._target_models[self._selected_target]
+        if device.platform is Platform.IOS and self._deep_analysis.using_ios:
+            self._notify("iOS Instruments 正在使用", "请先结束深度性能分析，再开始常规 iOS 采集。", "warning")
+            return
         if device.platform is Platform.WINDOWS and self._performance_window:
             if (target.process_id != self._performance_window.get('pid')
                     or self._verified_window(self._performance_window) is None):
@@ -2380,7 +2400,7 @@ class AppController(QObject):
         self._collection_token += 1
         self._active_collection_token = self._collection_token
         self._session_id = new_session_id()
-        self._screenshot_capture_settings = self._capture_settings(collector.enabled_metrics)
+        self._screenshot_capture_settings = self._capture_settings(getattr(collector, 'enabled_metrics', self._enabled_metrics()))
         self._screenshot_settings_changes = []
         self._screenshot_settings_truncated = False
         self._session_end_reason = ""
@@ -2414,6 +2434,7 @@ class AppController(QObject):
         self._screenshots = []; self.screenshotsChanged.emit()
         self._screenshot_failure_reported = False
         self._collector = collector; self._started_at = time.monotonic(); self._collecting = True
+        self._weak_network.begin_capture()
         self._metric_status = {}; self._metric_misses = {}
         self.settingsChanged.emit(); self.chartLayoutChanged.emit()
         self._sampling_health = SamplingHealth(self.sampleIntervalSeconds)
@@ -2687,6 +2708,8 @@ class AppController(QObject):
         if self._shutting_down:
             return
         self._shutting_down = True
+        self._weak_network.shutdown()
+        self._deep_analysis.shutdown()
         self._health_timer.stop()
         self.cancelWindowPick()
         sample_future = (self._sample_future

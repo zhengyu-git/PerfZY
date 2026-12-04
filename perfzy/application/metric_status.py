@@ -11,7 +11,7 @@ def update_windows_status(previous, misses, requested, points, diagnostics):
     for key in set(requested) | unsupported:
         if key in unsupported:
             result[key] = {"state": "unavailable", "label": "不可用", "support": "unsupported",
-                           "reason": "本轮已回退到应用 Present 兼容模式，不提供 GPU 逐帧/显示丢帧数据；重新采集后重新检测。"}
+                           "reason": "应用 Present 兼容模式仅提供应用提交事件。FTime、显示丢帧和 GPU 逐帧数据需要完整采集源。"}
         elif key in points:
             misses[key] = 0
             result[key] = {"state": "available", "label": "可用", "reason": "本轮已收到有效数据；零值也是有效数据。"}
@@ -71,7 +71,8 @@ def update_android_status(previous, misses, requested, points, diagnostics):
     result = dict(previous)
     interval = max(500, diagnostics.get('sample_interval_ms', 1000))
     slow = {'memory', 'java_heap', 'native_heap', 'graphics_memory', 'app_uss',
-            'swap_memory', 'memory_growth', 'app_gpu_memory'}
+            'swap_memory', 'memory_growth', 'app_gpu_memory', 'android_private_dirty',
+            'android_private_clean', 'thermal_status', 'screen_refresh_rate', 'npu_temperature'}
     for key in set(requested):
         if key in points:
             misses[key] = 0

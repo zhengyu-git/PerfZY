@@ -38,7 +38,9 @@ CHART_GROUPS: tuple[ChartGroup, ...] = (
     ChartGroup("fps", "FPS", "帧率", ("fps", "fps_1_low", "fps_0_1_low")),
     ChartGroup("frame", "Frame Performance", "帧性能",
                ("frame_time", "jank", "big_jank", "small_jank")),
-    ChartGroup("jank_events", "Jank / Big Jank (Frame Events)", "逐帧卡顿",
+    ChartGroup("display_frame_time", "FTime", "显示帧间隔", ("display_frame_time",)),
+    ChartGroup("display_jank", "Jank / BigJank", "显示帧卡顿", ("display_jank", "display_big_jank")),
+    ChartGroup("jank_events", "Jank / BigJank (PerfZY)", "逐帧卡顿",
                ("frame_jank", "frame_big_jank")),
     ChartGroup("frame_latency", "Frame Time Percentiles", "帧延迟分位数",
                ("frame_time_p95", "frame_time_p99")),
@@ -52,13 +54,15 @@ CHART_GROUPS: tuple[ChartGroup, ...] = (
                (), "cpu_core_{index}_usage"),
     ChartGroup("cpu_core_clock", "CPU Clock", "CPU 单核频率",
                ("cpu_frequency",), "cpu_core_{index}_clock"),
+    ChartGroup("system_cpu_utility", "CPU Utility", "整机 CPU 效能", ("system_cpu_utility",)),
     ChartGroup("cpu_health", "CPU Health", "CPU 状态",
                ("cpu_online_cores", "cpu_throttling")),
     ChartGroup("memory", "Memory Usage", "内存",
                ("memory", "ios_physical_footprint", "private_memory", "ios_private_memory",
                 "ios_compressed_memory", "ios_virtual_memory", "virtual_memory",
                 "available_memory", "java_heap", "native_heap", "graphics_memory",
-                "app_gpu_memory", "swap_memory", "app_rss", "app_uss", "memory_growth")),
+                "app_gpu_memory", "swap_memory", "app_rss", "app_uss", "memory_growth",
+                "windows_private_working_set")),
     ChartGroup("memory_pressure", "Memory Faults", "内存缺页", ("page_faults",)),
     ChartGroup("gpu", "GPU Usage", "GPU",
                ("gpu", "app_gpu_usage", "ios_gpu_renderer", "ios_gpu_tiler",
@@ -72,13 +76,17 @@ CHART_GROUPS: tuple[ChartGroup, ...] = (
                ("gpu_frequency", "gpu_max_frequency")),
     ChartGroup("gpu_busy", "GPU Busy Time", "GPU 忙碌时间", ("gpu_busy_time",)),
     ChartGroup("thermal", "Temperature", "温度",
-               ("temperature", "cpu_temperature", "gpu_temperature")),
+               ("temperature", "cpu_temperature", "gpu_temperature", "npu_temperature")),
+    ChartGroup("thermal_status", "Thermal Status", "热状态", ("thermal_status",)),
+    ChartGroup("screen_brightness", "Screen Brightness", "屏幕亮度", ("screen_brightness",)),
+    ChartGroup("screen_refresh_rate", "Screen Refresh Rate", "屏幕刷新率", ("screen_refresh_rate",)),
     ChartGroup("power", "Power", "功耗与电池",
                ("power", "battery_level", "battery_current", "battery_voltage")),
     ChartGroup("network", "Network", "网络", ("network_send", "network_recv")),
     ChartGroup("io", "Disk I/O", "磁盘吞吐", ("disk_read", "disk_write")),
     ChartGroup("io_ops", "Disk Operations", "磁盘 IOPS",
                ("disk_read_iops", "disk_write_iops")),
+    ChartGroup("disk_queue_length", "Disk Queue Length", "磁盘队列", ("disk_queue_length",)),
     ChartGroup("process", "Process", "进程",
                ("thread_count", "handle_count", "app_threads", "ios_mach_ports",
                 "ios_context_switches", "ios_interrupt_wakeups")),
@@ -87,15 +95,17 @@ CHART_GROUPS: tuple[ChartGroup, ...] = (
     ChartGroup("stutter", "卡顿次数", "卡顿次数"),
     ChartGroup("display_drops", "显示丢帧次数", "显示丢帧次数"),
     ChartGroup("cpu_detail", "应用 CPU 明细", "应用 CPU 明细"),
-    ChartGroup("system_cpu", "整机 CPU", "整机 CPU"),
+    ChartGroup("system_cpu", "整机 CPU", "整机 CPU", ("system_cpu_user", "system_cpu_kernel")),
     ChartGroup("memory_commit", "应用提交内存", "应用提交内存"),
-    ChartGroup("system_memory", "整机物理内存", "整机物理内存"),
-    ChartGroup("system_memory_commit", "整机提交内存", "整机提交内存"),
-    ChartGroup("system_gpu", "整机 GPU", "整机 GPU"),
-    ChartGroup("system_gpu_memory", "整机显存", "整机显存"),
+    ChartGroup("system_memory", "整机物理内存", "整机物理内存", ("system_memory_used",)),
+    ChartGroup("system_memory_commit", "整机提交内存", "整机提交内存",
+               ("system_commit_memory", "system_commit_limit")),
+    ChartGroup("system_gpu", "整机 GPU", "整机 GPU", ("system_gpu_usage", "system_gpu_3d")),
+    ChartGroup("system_gpu_memory", "整机显存", "整机显存",
+               ("system_gpu_dedicated_memory", "system_gpu_shared_memory")),
     ChartGroup("gpu_shared_memory", "应用共享显存", "应用共享显存"),
-    ChartGroup("memory_detail", "应用内存明细", "应用内存明细"),
-    ChartGroup("virtual_memory", "虚拟地址空间", "虚拟地址空间"),
+    ChartGroup("memory_detail", "应用内存明细", "应用内存明细", ("android_private_dirty", "android_private_clean")),
+    ChartGroup("virtual_memory", "虚拟地址空间", "虚拟地址空间", ("android_virtual_memory", "windows_virtual_bytes")),
     ChartGroup("ios_graphics_detail", "设备 Renderer / Tiler", "设备 Renderer / Tiler"),
     ChartGroup("process_rates", "应用切换与唤醒", "应用切换与唤醒"),
     ChartGroup("battery_level", "设备电量", "设备电量"),
@@ -119,7 +129,8 @@ WINDOWS_CHART_METRICS = {
     "frame_quality": ("jank_rate", "dropped_frame_rate"),
     "cpu": ("app_cpu",), "cpu_detail": ("app_user_cpu", "app_kernel_cpu"),
     "system_cpu": ("total_cpu", "system_cpu_user", "system_cpu_kernel"),
-    "memory": ("memory", "private_memory"), "memory_commit": ("virtual_memory",),
+    "memory": ("memory", "private_memory", "windows_private_working_set"), "memory_commit": ("virtual_memory",),
+    "virtual_memory": ("windows_virtual_bytes",),
     "system_memory": ("system_memory_used", "available_memory"),
     "system_memory_commit": ("system_commit_memory", "system_commit_limit"),
     "gpu_memory": ("gpu_memory",), "gpu_shared_memory": ("shared_gpu_memory",),
@@ -127,15 +138,16 @@ WINDOWS_CHART_METRICS = {
     "system_gpu_memory": ("system_gpu_dedicated_memory", "system_gpu_shared_memory"),
 }
 WINDOWS_GROUP_TITLES = {
-    "fps": "FPS", "frame": "Frame Time", "cpu": "App CPU", "memory": "App Memory",
-    "system_cpu": "整机 CPU", "system_memory": "整机物理内存",
+    "fps": "FPS", "frame": "App Present Interval", "cpu": "AppCPU", "memory": "App Memory",
+    "system_cpu": "TotalCPU", "system_memory": "整机物理内存",
     "stutter": "Slow Frames (Fixed Threshold)",
     "gpu": "App GPU", "gpu_memory": "App Dedicated GPU Memory", "frame_latency": "Frame Time P95 / P99",
     "frame_quality": "Jank / Dropped Frame Rate", "network": "System Network (Shared)",
     "cpu_core_usage": "System CPU Cores", "io": "App Disk I/O", "io_ops": "App IOPS",
 }
 WINDOWS_SYSTEM_CHARTS = frozenset({"system_cpu", "system_memory", "system_memory_commit",
-                                   "system_gpu", "system_gpu_memory", "cpu_core_usage", "network"})
+                                   "system_gpu", "system_gpu_memory", "cpu_core_usage",
+                                   "cpu_core_clock", "system_cpu_utility", "network", "disk_queue_length"})
 IOS_VISIBLE_CHARTS = frozenset({"fps", "cpu", "memory", "gpu"})
 IOS_CHART_METRICS = {
     "fps": ("fps",), "frame": ("frame_time",), "cpu": ("app_cpu",),
@@ -150,11 +162,11 @@ IOS_CHART_METRICS = {
     "battery_current": ("battery_current",), "battery_voltage": ("battery_voltage",),
 }
 IOS_GROUP_TITLES = {
-    "fps": "Device FPS", "frame": "Frame Time (Estimated)",
-    "cpu": "App CPU", "memory": "Physical Footprint",
-    "gpu": "Device GPU (Shared)", "gpu_memory": "Device Graphics Memory (Shared)",
+    "fps": "FPS (Device)", "frame": "Frame Time (Estimated)",
+    "cpu": "AppCPU", "system_cpu": "TotalCPU", "memory": "Memory (Footprint)",
+    "gpu": "GPU Utilization (Device)", "gpu_memory": "Device Graphics Memory (Shared)",
     "network": "System Network (Shared)", "io": "App Disk I/O",
-    "cpu_core_usage": "System CPU Cores", "thermal": "Battery Temperature",
+    "cpu_core_usage": "System CPU Cores", "thermal": "BTemp",
     "power": "Battery Power (Estimated)", "process": "App Threads / Mach Ports",
 }
 IOS_SYSTEM_CHARTS = frozenset({"system_cpu", "cpu_core_usage", "network", "gpu_memory",
@@ -168,7 +180,9 @@ ANDROID_CHART_METRICS = {
     "cpu": ("app_cpu",), "system_cpu": ("total_cpu",),
     "cpu_health": ("cpu_online_cores",), "cpu_frequency_ratio": ("cpu_throttling",),
     "memory": ("memory",),
-    "memory_detail": ("java_heap", "native_heap", "graphics_memory", "swap_memory"),
+    "memory_detail": ("java_heap", "native_heap", "graphics_memory", "swap_memory",
+                      "android_private_dirty", "android_private_clean"),
+    "virtual_memory": ("android_virtual_memory",), "system_memory": ("available_memory",),
     "memory_resident": ("app_rss", "app_uss"), "memory_growth": ("memory_growth",),
     "android_graphics_memory": ("app_gpu_memory",), "gpu": ("gpu",),
     "gpu_clock_ratio": ("gpu_clock_load",),
@@ -177,19 +191,20 @@ ANDROID_CHART_METRICS = {
     "process": ("app_threads",),
 }
 ANDROID_GROUP_TITLES = {
-    "fps": "App Layer FPS", "cpu": "App CPU", "memory": "App PSS",
-    "gpu": "Device GPU (Shared)", "frame": "Frame Time (Sampled / Fallback)",
+    "fps": "FPS", "cpu": "AppCPU", "system_cpu": "TotalCPU", "memory": "Memory (PSS)",
+    "gpu": "GPU Usage (Device)", "frame": "Frame Time (Render / Estimate)",
     "frame_latency": "Frame Time P95 / P99 (Sampled)", "stutter": "Slow Frames (Fixed Threshold)",
     "display_drops": "Dropped Frames (Budget Estimate)", "frame_quality": "Jank Rate (Fixed Threshold)",
     "memory_detail": "App PSS Categories / Swap", "cpu_health": "Online CPU Cores",
     "cpu_frequency_ratio": "CPU Frequency Reduction",
     "network": "Device Network (Shared)", "process": "App Threads",
     "power": "Battery Power (Estimated)", "gpu_busy": "GPU Busy Time (Estimated)",
-    "gpu_clock": "Device GPU Clock", "cpu_core_clock": "System CPU Clock",
+    "gpu_clock": "GPU Frequency", "cpu_core_clock": "CPU Clock",
     "cpu_core_usage": "System CPU Cores", "thermal": "Device Temperature",
 }
 ANDROID_SYSTEM_CHARTS = frozenset({"system_cpu", "cpu_core_usage", "cpu_core_clock", "cpu_health",
     "cpu_frequency_ratio", "gpu_clock", "gpu_clock_ratio", "gpu_busy", "network", "thermal",
+    "system_memory", "thermal_status", "screen_refresh_rate", "screen_brightness",
     "power", "battery_level", "battery_current", "battery_voltage"})
 
 
@@ -297,7 +312,7 @@ def build_chart_catalog(platform: Platform, chart_order: list[str] | tuple[str, 
             tier = "basic" if group.key in IOS_VISIBLE_CHARTS else "system" if group.key in IOS_SYSTEM_CHARTS else "advanced"
         if platform is Platform.ANDROID:
             tier = "basic" if group.key in ANDROID_BASIC_CHARTS else "system" if group.key in ANDROID_SYSTEM_CHARTS else "advanced"
-        if group.key == 'jank_events':
+        if group.key in {'jank_events', 'display_jank'}:
             tier = 'basic'
         pending = "待检测" if _compositions(platform) else ""
         show_notes = platform in {Platform.IOS, Platform.ANDROID} or (platform is Platform.WINDOWS and tier == "system")
@@ -309,7 +324,7 @@ def build_chart_catalog(platform: Platform, chart_order: list[str] | tuple[str, 
             "title": title,
             "axisUnit": METRIC_BY_KEY[keys[0]].unit if _compositions(platform) else "",
             "tier": tier,
-            "capabilityNote": ("Frame Time 此曲线仍为 1000/FPS 估算。新采集的 FPS / Frame Time 会启用 CoreProfile 逐帧通道并保存 FrameTimes，也可单独启用 Jank / Big Jank；Small Jank 暂不可采集。"
+            "capabilityNote": ("Frame Time 由 1000/FPS 估算。可在指标选择中启用 FTime、Jank 和 BigJank，查看 CoreProfile 实际逐帧数据。"
                                if platform is Platform.IOS and group.key == 'frame' else
                                "FPS 优先使用实际逐帧时间间隔；通道未就绪或不可用时回退整数计数器。当前来源见采集诊断。"
                                if platform is Platform.IOS and group.key == 'fps' else ''),
