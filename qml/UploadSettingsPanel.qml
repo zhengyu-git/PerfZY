@@ -20,23 +20,23 @@ Rectangle {
     ColumnLayout {
         id: fields
         anchors.fill: parent; anchors.margins: 20; spacing: 9
-        SidebarSectionHeading { text: "接收地址" }
+        SidebarSectionHeading { text: qsTr("接收地址") }
         CaptureTextField {
             id: endpointField
             objectName: "recordUploadEndpoint"
             Layout.fillWidth: true
             placeholderText: "https://example.com/api/v1/records"
-            Accessible.name: "接收地址"
+            Accessible.name: qsTr("接收地址")
             inputMethodHints: Qt.ImhUrlCharactersOnly
             selectByMouse: true; maximumLength: 4096
             onTextEdited: panel.feedback = ""
         }
-        SidebarSectionHeading { text: "Token（可选）"; Layout.topMargin: 5 }
+        SidebarSectionHeading { text: qsTr("Token（可选）"); Layout.topMargin: 5 }
         CaptureTextField {
             id: tokenField
             objectName: "recordUploadToken"
             Layout.fillWidth: true
-            placeholderText: panel.bridge && panel.bridge.hasToken ? "本次运行已设置" : "输入服务的访问 Token"
+            placeholderText: panel.bridge && panel.bridge.hasToken ? qsTr("本次运行已设置") : qsTr("输入服务的访问 Token")
             Accessible.name: "Token"
             echoMode: TextInput.Password
             inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
@@ -45,7 +45,7 @@ Rectangle {
         }
         Text {
             Layout.fillWidth: true; wrapMode: Text.Wrap
-            text: "地址会保存。Token 在本次运行内有效，修改地址时请填写对应服务的 Token。"
+            text: qsTr("地址会保存。Token 在本次运行内有效，修改地址时请填写对应服务的 Token。")
             color: Theme.muted; font.pixelSize: 12
         }
         RowLayout {
@@ -57,23 +57,23 @@ Rectangle {
                 color: panel.saved ? Theme.green : Theme.red; font.pixelSize: 12
             }
             CaptureButton {
-                text: "清除 Token"
+                text: qsTr("清除 Token")
                 enabled: !!panel.bridge && !panel.bridge.busy
                 visible: !!panel.bridge && panel.bridge.hasToken
                 onClicked: {
                     panel.bridge.clearToken()
                     tokenField.clear()
                     panel.saved = true
-                    panel.feedback = "Token 已清除。"
+                    panel.feedback = qsTr("Token 已清除。")
                 }
             }
             CaptureButton {
                 objectName: "recordUploadSaveSettings"
-                text: "保存"; tone: "primary"
+                text: qsTr("保存"); tone: "primary"
                 enabled: !!panel.bridge && !panel.bridge.busy
                 onClicked: {
                     panel.saved = panel.bridge.saveSettings(endpointField.text, tokenField.text)
-                    panel.feedback = panel.saved ? "上传设置已保存。" : panel.bridge.settingsError
+                    panel.feedback = panel.saved ? qsTr("上传设置已保存。") : panel.bridge.settingsError
                     if (panel.saved) {
                         endpointField.text = panel.bridge.endpoint
                         tokenField.clear()

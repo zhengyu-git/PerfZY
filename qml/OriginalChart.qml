@@ -360,7 +360,7 @@ Rectangle {
         var result = []
         for (var cut=0;cut<timelineCuts.length;cut++) {
             if (Math.abs(hoverPreviewTime-timelineCuts[cut].time) <= 4*viewDuration/Math.max(1,plot.width)) {
-                result.push({"name":"剪辑交界","value":"前后已拼接","color":Theme.muted})
+                result.push({"name":qsTr("剪辑交界"),"value":qsTr("前后已拼接"),"color":Theme.muted})
                 break
             }
         }
@@ -385,7 +385,7 @@ Rectangle {
         id: chartHeading
         anchors.left: parent.left; anchors.top: parent.top; anchors.leftMargin: 18; anchors.topMargin: 12
         width: Math.min(implicitWidth, parent.width - 100)
-        text: root.chartTitle; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight
+        text: Theme.displayText(root.chartTitle); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight
     }
     Item {
         id: yAxis
@@ -488,7 +488,7 @@ Rectangle {
                 var activeEnd=(root.controller.duration-visibleStart)/visibleDuration*width
                 c.globalAlpha=.07;c.fillStyle=String(Theme.blue);c.fillRect(activeStart,0,Math.max(2,activeEnd-activeStart),height);c.globalAlpha=1
                 c.strokeStyle=String(Theme.chartAxis);c.lineWidth=1;c.beginPath();c.moveTo(activeStart,0);c.lineTo(activeStart,height);c.moveTo(activeEnd,0);c.lineTo(activeEnd,height);c.stroke()
-                c.fillStyle=String(Theme.muted);c.font="10px sans-serif";c.fillText("标记中",Math.min(width-30,activeStart+4),11)
+                c.fillStyle=String(Theme.muted);c.font="10px sans-serif";c.fillText(qsTr("标记中"),Math.min(width-30,activeStart+4),11)
             }
             if(root.dragging){
                 var a=Math.min(root.dragStartX,root.dragCurrentX),b=Math.max(root.dragStartX,root.dragCurrentX)
@@ -654,7 +654,7 @@ Rectangle {
                 Repeater { model: root.lockedStats
                     Row { required property var modelData; spacing: 5
                         Rectangle { width: 7; height: 7; radius: 4; color: root.colorForTitle(modelData.title || modelData.name, modelData.color); anchors.verticalCenter: parent.verticalCenter }
-                        Text { width: 88; text: modelData.title; color: Theme.text; font.pixelSize: 10; elide: Text.ElideRight }
+                        Text { width: 88; text: Theme.displayText(modelData.title); color: Theme.text; font.pixelSize: 10; elide: Text.ElideRight }
                         Text { text: modelData.value + " " + modelData.unit; color: root.colorForTitle(modelData.title || modelData.name, modelData.color); font.pixelSize: 10 }
                     }
                 }
@@ -729,7 +729,7 @@ Rectangle {
                 Text {
                     id: metricName
                     x: 14; y: 0; width: parent.width - 14; height: 14
-                    text: root.seriesNames[legendRow.index] || root.metricKeys[legendRow.index]
+                    text: Theme.displayText(root.seriesNames[legendRow.index] || root.metricKeys[legendRow.index])
                     color: legendRow.metricEnabled ? Theme.text : Theme.muted
                     font.pixelSize: 11; font.weight: Font.Medium
                     verticalAlignment: Text.AlignVCenter
@@ -752,7 +752,7 @@ Rectangle {
                     visible: legendRow.metricEnabled && root.seriesStatus.length > legendRow.index
                              && root.seriesStatus[legendRow.index] !== "可用" && root.seriesStatus[legendRow.index] !== "已记录"
                              && root.seriesStatus[legendRow.index] !== ""
-                    text: root.seriesStatus[legendRow.index] || ""
+                    text: Theme.displayText(root.seriesStatus[legendRow.index] || "")
                     color: legendRow.metricSelectable ? Theme.muted : Theme.chartWarning; font.pixelSize: 10
                     elide: Text.ElideRight
                 }
@@ -791,15 +791,15 @@ Rectangle {
             Column {
                 id: statsColumn; width: selectionStatsScroll.contentWidth; spacing: 3
                 Row { spacing: 0
-                    Text { width: 127; text: "框选区间统计"; color: Theme.text; font.pixelSize: 10; font.weight: Font.DemiBold }
-                    Text { width: 49; text: "平均"; color: Theme.muted; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter }
-                    Text { width: 49; text: "最小"; color: Theme.muted; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter }
-                    Text { width: 49; text: "最大"; color: Theme.muted; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter }
+                    Text { width: 127; text: qsTr("框选区间统计"); color: Theme.text; font.pixelSize: 10; font.weight: Font.DemiBold }
+                    Text { width: 49; text: qsTr("平均"); color: Theme.muted; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter }
+                    Text { width: 49; text: qsTr("最小"); color: Theme.muted; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter }
+                    Text { width: 49; text: qsTr("最大"); color: Theme.muted; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter }
                 }
                 Repeater { model: root.stats
                     Row { required property var modelData
                         Rectangle { width: 7; height: 7; radius: 4; color: root.colorForTitle(modelData.title || modelData.name, modelData.color); anchors.verticalCenter: parent.verticalCenter }
-                        Text { width: 120; leftPadding: 6; text: modelData.title; color: Theme.text; font.pixelSize: 10; elide: Text.ElideRight }
+                        Text { width: 120; leftPadding: 6; text: Theme.displayText(modelData.title); color: Theme.text; font.pixelSize: 10; elide: Text.ElideRight }
                         Text { width: 49; text: modelData.avg; color: root.colorForTitle(modelData.title || modelData.name, modelData.color); font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter }
                         Text { width: 49; text: modelData.min; color: Theme.text; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter }
                         Text { width: 49; text: modelData.max; color: Theme.text; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter }

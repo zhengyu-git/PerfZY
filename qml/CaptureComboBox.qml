@@ -5,10 +5,12 @@ OriginalComboBox {
     id: control
     implicitHeight: 34
     property real popupWidth: width
+    property bool translateLabels: false
+    function displayLabel(value) { return translateLabels ? Theme.displayText(value) : value }
     leftPadding: 12; rightPadding: 30
     font.pixelSize: 12
     contentItem: ElidedLabel {
-        fullText: control.currentIndex < 0 && control.placeholderText ? control.placeholderText : control.displayText
+        fullText: control.currentIndex < 0 && control.placeholderText ? control.placeholderText : control.displayLabel(control.displayText)
         color: control.enabled ? Theme.text : Theme.muted
         font: control.font
     }
@@ -29,7 +31,7 @@ OriginalComboBox {
         height: 34
         highlighted: control.highlightedIndex === index
         contentItem: ElidedLabel {
-            fullText: control.textRole.length > 0 && modelData ? modelData[control.textRole] : modelData
+            fullText: control.displayLabel(control.textRole.length > 0 && modelData ? modelData[control.textRole] : modelData)
             color: Theme.text; font.pixelSize: 12
         }
         background: Rectangle { radius: 6; color: highlighted ? Theme.hover : Theme.control }

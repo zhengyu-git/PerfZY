@@ -35,9 +35,9 @@ ToolButton {
     }
     ControlHint {
         targetControl: control
-        text: !control.enabled ? "采集开始或打开记录后，可查看指标数据状态。"
-            : (control.hasWarning ? "部分指标缺失或已过期\n" : "指标数据状态\n")
-              + control.summaryText + "\n点击查看来源与缺失说明"
+        text: !control.enabled ? qsTr("采集开始或打开记录后，可查看指标数据状态。")
+            : (control.hasWarning ? qsTr("部分指标缺失或已过期\n") : qsTr("指标数据状态\n"))
+              + control.summaryText + qsTr("\n点击查看来源与缺失说明")
     }
     AppDialog {
         id: detailDialog
@@ -45,7 +45,7 @@ ToolButton {
         parent: Overlay.overlay; anchors.centerIn: parent
         width: Math.min(620, parent ? parent.width - 32 : 620)
         height: Math.min(480, parent ? parent.height - 32 : 480)
-        modal: true; title: "指标数据状态"; standardButtons: Dialog.NoButton
+        modal: true; title: qsTr("指标数据状态"); standardButtons: Dialog.NoButton
         palette.text: Theme.text; palette.buttonText: Theme.text
         
         
@@ -56,7 +56,7 @@ ToolButton {
             background: Rectangle { color: "transparent" }
             CaptureButton {
                 objectName: "metricHealthConfirmButton"
-                text: "确定"; implicitWidth: 76
+                text: qsTr("确定"); implicitWidth: 76
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
             }
         }
@@ -64,7 +64,7 @@ ToolButton {
             id: scroll; clip: true; contentWidth: availableWidth
             Label {
                 width: scroll.availableWidth
-                text: control.details || control.summaryText
+                text: Theme.displayText(control.details || control.summaryText)
                 textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere
                 color: Theme.text; font.pixelSize: 12
             }

@@ -49,7 +49,7 @@ Dialog {
                 Layout.preferredWidth: 30; Layout.preferredHeight: 30
                 Layout.alignment: Qt.AlignTop
                 enabled: control.dismissible
-                Accessible.name: "关闭"; focusPolicy: Qt.TabFocus
+                Accessible.name: qsTr("关闭"); focusPolicy: Qt.TabFocus
                 contentItem: IconGlyph { name: "close"; tint: Theme.muted; opacity: dismissButton.enabled ? 1 : .4 }
                 background: Rectangle { radius: 7; color: dismissButton.hovered && dismissButton.enabled ? Theme.hover : "transparent" }
                 onClicked: control.reject()

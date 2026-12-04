@@ -48,7 +48,7 @@ Item {
         property string errorText: ""
         parent: Overlay.overlay; anchors.centerIn: parent
         width: Math.min(480, parent ? parent.width - 32 : 480); height: 245
-        modal: true; title: "场景标记尚未结束"; standardButtons: Dialog.NoButton
+        modal: true; title: qsTr("场景标记尚未结束"); standardButtons: Dialog.NoButton
         palette.text: Theme.color("#dce6fa"); palette.buttonText: Theme.color("#dce6fa")
         
         closePolicy: Popup.CloseOnEscape
@@ -58,18 +58,18 @@ Item {
             spacing: 12
             Text {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
-                text: "“" + appController.markingSceneName + "”仍在标记。可补齐到当前采集时间后保存，或只舍弃这段未结束标记。"
+                text: "“" + appController.markingSceneName + qsTr("”仍在标记。可补齐到当前采集时间后保存，或只舍弃这段未结束标记。")
                 color: Theme.color("#dce6fa"); font.pixelSize: 12
             }
             Text { Layout.fillWidth: true; text: pendingDialog.errorText; visible: text.length > 0; color: Theme.chartWarning; wrapMode: Text.WordWrap; font.pixelSize: 12 }
             Item { Layout.fillHeight: true }
             RowLayout {
                 Layout.fillWidth: true; spacing: 8
-                CaptureButton { objectName: "pendingSceneCancelButton"; text: "取消"; Layout.preferredWidth: 60; onClicked: pendingDialog.close() }
+                CaptureButton { objectName: "pendingSceneCancelButton"; text: qsTr("取消"); Layout.preferredWidth: 60; onClicked: pendingDialog.close() }
                 Item { Layout.fillWidth: true }
                 CaptureButton {
                     objectName: "pendingSceneDiscardButton"
-                    text: "舍弃标记并停止"; Layout.preferredWidth: 120
+                    text: qsTr("舍弃标记并停止"); Layout.preferredWidth: 120
                     onClicked: {
                         appController.discardSceneMark()
                         pendingDialog.close()
@@ -78,10 +78,10 @@ Item {
                 }
                 CaptureButton { tone: "primary";
                     objectName: "pendingSceneSaveButton"
-                    text: "补齐标记并停止"; Layout.preferredWidth: 120; accentColor: Theme.primaryFill
+                    text: qsTr("补齐标记并停止"); Layout.preferredWidth: 120; accentColor: Theme.primaryFill
                     onClicked: {
                         if (!appController.finishSceneMark()) {
-                            pendingDialog.errorText = "这段标记尚无有效时长，请稍后重试，或选择舍弃标记。"
+                            pendingDialog.errorText = qsTr("这段标记尚无有效时长，请稍后重试，或选择舍弃标记。")
                             return
                         }
                         pendingDialog.close()

@@ -6,7 +6,7 @@ Rectangle {
     id: panel
     objectName: "statusPanel"
     property string statusText: ""
-    property string summaryText: "就绪"
+    property string summaryText: qsTr("就绪")
     property string compactText: ""
     property string healthText: ""
     property string metricDetails: ""
@@ -32,13 +32,13 @@ Rectangle {
                 Rectangle { width: 6; height: 6; radius: 3; color: panel.warning ? Theme.color("#e4ad59") : panel.collecting ? Theme.color("#64ca85") : Theme.color("#8ba0c5") }
                 Text {
                     objectName: "statusMessage"
-                    Layout.fillWidth: true; text: panel.summaryText; elide: Text.ElideRight; textFormat: Text.PlainText
+                    Layout.fillWidth: true; text: Theme.displayText(panel.summaryText); elide: Text.ElideRight; textFormat: Text.PlainText
                     color: panel.warning ? Theme.color("#e4bd7d") : Theme.color("#c7d3e8"); font.pixelSize: 12
                 }
             }
             Text {
                 objectName: "statusHealth"
-                Layout.fillWidth: true; text: panel.compactText; textFormat: Text.PlainText
+                Layout.fillWidth: true; text: Theme.displayText(panel.compactText); textFormat: Text.PlainText
                 color: Theme.color("#94a3bf"); font.pixelSize: 10
             }
         }
@@ -47,8 +47,8 @@ Rectangle {
             CaptureButton {
                 objectName: "closeSessionViewButton"
                 Layout.preferredWidth: 84; Layout.minimumHeight: 28; Layout.maximumHeight: 28
-                visible: panel.viewingSession; text: "取消查看"
-                toolTipText: "关闭历史记录，返回采集工作区"
+                visible: panel.viewingSession; text: qsTr("取消查看")
+                toolTipText: qsTr("关闭历史记录，返回采集工作区")
                 onClicked: panel.closeSession()
             }
         }
@@ -58,18 +58,18 @@ Rectangle {
         parent: Overlay.overlay; anchors.centerIn: parent
         width: Math.min(740, parent ? parent.width - 32 : 740)
         height: Math.min(470, parent ? parent.height - 32 : 470)
-        modal: true; title: "运行日志与状态"; standardButtons: Dialog.NoButton
-        onOpened: { copiedLabel.text = "复制日志"; logArea.cursorPosition = logArea.length }
+        modal: true; title: qsTr("运行日志与状态"); standardButtons: Dialog.NoButton
+        onOpened: { copiedLabel.text = qsTr("复制日志"); logArea.cursorPosition = logArea.length }
         
         
         contentItem: ColumnLayout {
             spacing: 9
-            Text { Layout.fillWidth: true; text: "保留本次启动以来最近 500 条日志；可选中文字或复制全部。"; color: Theme.color("#a9b6d0"); font.pixelSize: 12; wrapMode: Text.WordWrap }
+            Text { Layout.fillWidth: true; text: qsTr("保留本次启动以来最近 500 条日志；可选中文字或复制全部。"); color: Theme.color("#a9b6d0"); font.pixelSize: 12; wrapMode: Text.WordWrap }
             TabBar {
                 id: logTabs; Layout.fillWidth: true
                 background: Rectangle { color: Theme.color("#202638") }
-                DialogTabButton { text: "运行日志" }
-                DialogTabButton { text: "当前状态详情" }
+                DialogTabButton { text: qsTr("运行日志") }
+                DialogTabButton { text: qsTr("当前状态详情") }
             }
             ScrollView {
                 id: logScroll; Layout.fillWidth: true; Layout.fillHeight: true; clip: true
@@ -77,7 +77,7 @@ Rectangle {
                 TextArea {
                     id: logArea; objectName: "runtimeLogText"
                     width: logScroll.availableWidth
-                    text: logTabs.currentIndex === 0 ? panel.logText : panel.details
+                    text: logTabs.currentIndex === 0 ? panel.logText : Theme.displayText(panel.details)
                     readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere
                     textFormat: TextEdit.PlainText; color: Theme.color("#d9e3f6")
                     font.pixelSize: 12; font.family: "Consolas"
@@ -90,10 +90,10 @@ Rectangle {
                 Layout.alignment: Qt.AlignRight; spacing: 8
                 CaptureButton {
                     id: copiedLabel; objectName: "copyRuntimeLogButton"
-                    Layout.preferredWidth: 80; text: "复制日志"
-                    onClicked: if (appController.copyLogText(logArea.text)) text = "已复制"
+                    Layout.preferredWidth: 80; text: qsTr("复制日志")
+                    onClicked: if (appController.copyLogText(logArea.text)) text = qsTr("已复制")
                 }
-                CaptureButton { Layout.preferredWidth: 64; text: "关闭"; onClicked: detailDialog.close() }
+                CaptureButton { Layout.preferredWidth: 64; text: qsTr("关闭"); onClicked: detailDialog.close() }
             }
         }
     }
