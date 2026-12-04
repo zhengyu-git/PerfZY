@@ -15,7 +15,8 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from ..domain.application_identity import mobile_package_name
-from ..domain.metrics import METRIC_BY_KEY
+from ..domain.metrics import METRIC_BY_KEY, platform_metric_title
+from ..domain.models import Platform
 from ..domain.provenance import canonical_platform
 from ..storage.sessions import METADATA_NAME, _session_directory, load_session, session_content_stamp
 
@@ -148,7 +149,8 @@ def _write_payload(root, record_id, include_screenshots, output):
     enabled = session.get("enabled_metrics")
     enabled_keys = {key for key in enabled if isinstance(key, str)} if isinstance(enabled, list) else set(samples)
     keys = sorted(set(samples) | enabled_keys)
-    metrics = {key: {"title": METRIC_BY_KEY[key].title, "unit": METRIC_BY_KEY[key].unit}
+    metric_platform = Platform(platform) if platform else None
+    metrics = {key: {"title": platform_metric_title(key, metric_platform), "unit": METRIC_BY_KEY[key].unit}
                for key in keys if key in METRIC_BY_KEY}
     record = {
         "id": record_id,
