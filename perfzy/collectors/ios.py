@@ -11,7 +11,7 @@ from typing import Any
 
 from ..domain.models import Device, Sample, Target
 from ..domain.ios_identity import DECLARED_GAME_FPS_LIMITS, ios_bundle_id
-from ..domain.jank import FrameJankTracker, JANK_CONTRACT, JANK_METRICS
+from ..domain.jank import DISPLAY_FRAME_METRICS, DisplayFrameMetrics, FrameJankTracker, JANK_CONTRACT, JANK_METRICS
 from ..domain.validation import MAX_FRAME_TIME_MS
 from .ios_frames import FRAME_SOURCE, FPS_CONTRACT, TRACE_METRICS, fps_from_intervals
 from .base import Collector, FpsStabilizer
@@ -95,6 +95,7 @@ class IOSCollector(Collector):
         self._observation_generation = 0
         self._fps_stabilizer = FpsStabilizer()
         self._jank_tracker = FrameJankTracker()
+        self._display_metrics = DisplayFrameMetrics()
         self._trace_frames = deque(maxlen=20000)
         self._trace_anchor = None
         self._trace_error = ''
@@ -175,6 +176,7 @@ class IOSCollector(Collector):
             self._trace_anchor = None
             self._frame_fps_observation = None
             self._jank_tracker.reset()
+            self._display_metrics.reset()
 
     def start(self, device: Device, target: Target, enabled_metrics: frozenset[str]) -> None:
         self.stop()
@@ -198,6 +200,7 @@ class IOSCollector(Collector):
             self._trace_error = ''
             self._trace_epoch += 1
             self._jank_tracker.reset()
+            self._display_metrics.reset()
             self._latest_process = {}
             self._subscription = {}
             self._latest_system = {}
@@ -278,33 +281,44 @@ class IOSCollector(Collector):
                 self._subscription = dict(event)
             return
         if kind == "configuration":
+            changed = set(event.get("changed_sources", ("sysmon", "graphics", "battery", "frames")))
+            if not changed:
+                return
             with self._lock:
-                self._trace_frames.clear()
-                self._trace_anchor = None
-                self._frame_fps_observation = None
-                self._trace_error = ''
-                self._jank_tracker.reset()
                 self._observation_generation += 1
-                self._subscription = {}
-                self._latest_process.clear()
-                self._latest_system.clear()
-                self._latest_graphics.clear()
-                self._latest_battery.clear()
-                for timestamps in self._field_received_at.values():
-                    timestamps.clear()
-                self._counter_baselines.clear()
-                self._last_observation.clear()
-                self._last_fps_observation = None
-                self._last_fps_result = None
-                interval = event.get("interval", 1000) if event.get("sysmon") else event.get("guard_interval", 2000)
-                self._watchdog_seconds = max(5.0, float(interval) / 1000 * 3)
-                self._last_sysmon_at = time.monotonic()
-                self._target_missing_streak = 0
-                self._target_process_active = None
-                self._fps_stabilizer.reset()
-                self._active_cpu_history.clear()
-                self._graphics_mismatch_streak = 0
-                self._graphics_suppressed = False
+                if "sysmon" in changed:
+                    # Keep PID identity for replacement detection, while
+                    # expiring the old subscription's actual observations.
+                    pid = self._latest_process.get("pid")
+                    self._latest_process = {"pid": pid} if pid is not None else {}
+                    self._latest_system.clear()
+                    self._field_received_at["process"].clear()
+                    self._field_received_at["system"].clear()
+                    self._subscription = {}
+                    self._counter_baselines.clear()
+                    interval = event.get("interval", 1000) if event.get("sysmon") else event.get("guard_interval", 2000)
+                    self._watchdog_seconds = max(5.0, float(interval) / 1000 * 3)
+                    self._last_sysmon_at = time.monotonic()
+                    self._target_missing_streak = 0
+                    self._active_cpu_history.clear()
+                    self._graphics_mismatch_streak = 0
+                if "graphics" in changed:
+                    self._latest_graphics.clear()
+                    self._field_received_at["graphics"].clear()
+                if "battery" in changed:
+                    self._latest_battery.clear()
+                    self._field_received_at["battery"].clear()
+                if "frames" in changed:
+                    self._trace_frames.clear()
+                    self._trace_anchor = None
+                    self._frame_fps_observation = None
+                    self._trace_error = ''
+                    self._jank_tracker.reset()
+                    self._display_metrics.reset()
+                if changed & {"graphics", "frames"}:
+                    self._last_fps_observation = None
+                    self._last_fps_result = None
+                    self._fps_stabilizer.reset()
             return
         if kind == "ready":
             self._ready.set()
@@ -316,6 +330,7 @@ class IOSCollector(Collector):
                     self._frame_fps_observation = None
                     self._trace_frames.clear()
                     self._jank_tracker.reset()
+                    self._display_metrics.reset()
                     self._status = self._trace_error
             return
         if kind == 'frames':
@@ -335,6 +350,7 @@ class IOSCollector(Collector):
                         self._frame_fps_observation = None
                         self._trace_frames.clear()
                         self._jank_tracker.reset()
+                        self._display_metrics.reset()
                         break
                     self._trace_received += 1
                     self._trace_frames.append((received, dict(row)))
@@ -354,6 +370,9 @@ class IOSCollector(Collector):
                         self._status = "正在采集 iOS 真机指标"
                 elif self._latest_system:
                     self._status = "iOS 系统指标暂时无数据，正在等待新读数"
+                if "process" not in event:
+                    # A system-only update says nothing about target presence.
+                    return
                 incoming_process = event.get("process")
                 if isinstance(incoming_process, dict) and incoming_process:
                     # A sysmontap process row is a complete per-process
@@ -366,6 +385,7 @@ class IOSCollector(Collector):
                         self._trace_anchor = None
                         self._frame_fps_observation = None
                         self._jank_tracker.reset()
+                        self._display_metrics.reset()
                         self._observation_generation += 1
                         for metric in ("disk_read", "disk_write", "ios_context_switches", "ios_interrupt_wakeups"):
                             self._counter_baselines.pop(metric, None)
@@ -481,7 +501,8 @@ class IOSCollector(Collector):
                 if fields and not fields <= set(actual):
                     unsupported[key] = '本轮 Sysmontap 订阅未提供字段：' + ', '.join(sorted(fields - set(actual)))
         if self._trace_error:
-            unsupported.update({key: self._trace_error for key in self._enabled & JANK_METRICS})
+            unsupported.update({key: self._trace_error for key in
+                                self._enabled & (JANK_METRICS | DISPLAY_FRAME_METRICS)})
         return {'subscription': subscription, 'unsupported_metrics': unsupported,
                 'observation_policy': 'host-monotonic per-field receipt; cached values not resampled',
                 'channel_age_s': channel_age, 'held_observations': self._held_observations,
@@ -557,10 +578,13 @@ class IOSCollector(Collector):
                     ('coreprofile', last['stream_epoch'], last['source_time_s']))
         else:
             self._jank_tracker.reset()
+            self._display_metrics.reset()
             self._trace_anchor = None
             self._frame_fps_observation = None
             jank_values = {key: None for key in JANK_METRICS}
         values.update({key: jank_values[key] for key in self._enabled & JANK_METRICS})
+        display_metrics = self._display_metrics.sample(raw_frames, self._enabled)
+        values.update(display_metrics)
 
         fps_source = 'coreanimation_counter_fallback'
         fps_stamp = self._field_stamp(graphics, graphics_times, 'framesPerSecond','fps','coreAnimationFramesPerSecond')
@@ -698,6 +722,9 @@ class IOSCollector(Collector):
         for key, value in values.items():
             if value is None:
                 continue
+            if key in display_metrics:
+                observed[key] = raw_frames[-1]["x"]
+                continue
             if key in {'fps', 'frame_time'}:
                 stamp = fps_stamp
             elif key == 'power':
@@ -727,6 +754,7 @@ class IOSCollector(Collector):
                 self._last_fps_result = None
                 self._fps_stabilizer.reset()
                 self._jank_tracker.reset()
+                self._display_metrics.reset()
                 self._frame_fps_observation = None
                 return Sample(elapsed, {key: None for key in self._enabled})
             self._held_observations += len(held)
@@ -743,10 +771,11 @@ class IOSCollector(Collector):
                 {'fps': original_fps,
                  'frame_time': 1000 / original_fps if original_fps and original_fps > 0 else None,
                  'gpu': gpu}.items() if key in values},
-            sources={key: ('iOS 1000 / adopted FPS; sampled mean, not raw per-frame timing; ' if key == 'frame_time' else '')
+             sources={key: ('iOS CoreProfile frame intervals' if key in display_metrics else
+                 ('iOS 1000 / adopted FPS; sampled mean, not raw per-frame timing; ' if key == 'frame_time' else '')
                 + ('iOS CoreProfile frame intervals; 1000 * count / sum(frame_ms)' if fps_source == 'coreprofile_frame_intervals'
-                   else 'iOS Instruments CoreAnimation FPS (counter fallback)')
-                for key in ('fps', 'frame_time') if key in values})
+                    else 'iOS Instruments CoreAnimation FPS (counter fallback)'))
+                 for key in ('fps', 'frame_time', *display_metrics) if key in values})
 
     @staticmethod
     def _field_stamp(data, timestamps, *names):

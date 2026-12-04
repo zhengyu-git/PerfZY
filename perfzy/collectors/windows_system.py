@@ -23,11 +23,23 @@ _GPU_MEMORY_COUNTERS = {
     "system_gpu_dedicated_memory": r"\GPU Adapter Memory(*)\Dedicated Usage",
     "system_gpu_shared_memory": r"\GPU Adapter Memory(*)\Shared Usage",
 }
+_PROCESS_MEMORY_COUNTERS = {
+    "windows_virtual_bytes": r"\Process(*)\Virtual Bytes",
+    "windows_private_working_set": r"\Process(*)\Working Set - Private",
+}
+_PROCESS_ID_COUNTER = "_process_id"
+_SCALAR_COUNTERS = {
+    "system_cpu_utility": r"\Processor Information(_Total)\% Processor Utility",
+    "disk_queue_length": r"\PhysicalDisk(_Total)\Current Disk Queue Length",
+}
 _PDH_PATHS = {
     "system_gpu_usage": r"\GPU Engine(*)\Utilization Percentage",
     **_GPU_MEMORY_COUNTERS,
     "system_commit_memory": r"\Memory\Committed Bytes",
     "system_commit_limit": r"\Memory\Commit Limit",
+    **_SCALAR_COUNTERS,
+    **_PROCESS_MEMORY_COUNTERS,
+    _PROCESS_ID_COUNTER: r"\Process(*)\ID Process",
 }
 _ADAPTER_INSTANCE = r"luid_0x[0-9a-f]+_0x[0-9a-f]+_phys_\d+"
 _ENGINE_INSTANCE = re.compile(rf"pid_\d+_({_ADAPTER_INSTANCE}_eng_\d+)_engtype_(.+)", re.IGNORECASE)
@@ -44,6 +56,49 @@ class _FormattedValue(ctypes.Structure):
 
 class _FormattedItem(ctypes.Structure):
     _fields_ = [("name", wintypes.LPWSTR), ("value", _FormattedValue)]
+
+
+class _ProcessorPowerInformation(ctypes.Structure):
+    _fields_ = [(name, wintypes.ULONG) for name in
+                ("number", "max_mhz", "current_mhz", "limit_mhz", "max_idle_state", "current_idle_state")]
+
+
+@lru_cache(maxsize=1)
+def _processor_power_api():
+    processor_count = ctypes.WinDLL("kernel32.dll").GetActiveProcessorCount
+    processor_count.argtypes = (wintypes.WORD,)
+    processor_count.restype = wintypes.DWORD
+    query = ctypes.WinDLL("powrprof.dll").CallNtPowerInformation
+    query.argtypes = (ctypes.c_int, ctypes.c_void_p, wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG)
+    query.restype = wintypes.LONG
+    return processor_count, query
+
+
+def read_cpu_clocks(enabled: frozenset[str]) -> dict[str, float]:
+    per_core = {key for key in enabled if key.startswith("cpu_core_") and key.endswith("_clock")}
+    if "cpu_frequency" not in enabled and not per_core:
+        return {}
+    try:
+        processor_count, query = _processor_power_api()
+        count = processor_count(0xFFFF)  # ALL_PROCESSOR_GROUPS
+        if not count:
+            return {}
+        rows = (_ProcessorPowerInformation * count)()
+        if query(11, None, 0, rows, ctypes.sizeof(rows)):  # ProcessorInformation
+            return {}
+    except (AttributeError, OSError):
+        return {}
+    clocks = [float(row.current_mhz) for row in rows if row.current_mhz > 0]
+    result = {}
+    if "cpu_frequency" in enabled and clocks:
+        result["cpu_frequency"] = sum(clocks) / len(clocks)
+    # Skip per-core labels if the OS returns duplicate processor numbers.
+    if per_core and len({row.number for row in rows}) == len(rows):
+        for row in rows:
+            key = f"cpu_core_{row.number}_clock"
+            if key in per_core and row.current_mhz > 0:
+                result[key] = float(row.current_mhz)
+    return result
 
 
 @lru_cache(maxsize=1)
@@ -101,7 +156,7 @@ def _engine_usage(instances: dict[str, float]) -> dict[str, float]:
 
 
 class WindowsSystemCounters:
-    """Keep one local PDH query for enabled system metrics; reuse it across samples."""
+    """Reuse a PDH query for system metrics and optional PID-scoped memory counters."""
 
     RETRY_SECONDS = 5.0
 
@@ -137,10 +192,14 @@ class WindowsSystemCounters:
             except win32pdh.error:
                 continue
 
-    def sample(self, enabled: frozenset[str], now: float) -> dict[str, float]:
+    def sample(self, enabled: frozenset[str], now: float, pids: set[int] | None = None) -> dict[str, float]:
         requested = frozenset(enabled & _PDH_PATHS.keys())
         if enabled & _GPU_ENGINE_METRICS:
             requested |= {"system_gpu_usage"}
+        if pids and requested & _PROCESS_MEMORY_COUNTERS.keys():
+            requested |= {_PROCESS_ID_COUNTER}
+        else:
+            requested -= _PROCESS_MEMORY_COUNTERS.keys()
         if requested != self._requested:
             self.close()
             self._requested = requested
@@ -159,9 +218,30 @@ class WindowsSystemCounters:
             return {}
 
         values: dict[str, float] = {}
+        process_ids = {}
+        if handle := self._handles.get(_PROCESS_ID_COUNTER):
+            try:
+                process_ids = _read_array(handle, win32pdh.PDH_FMT_LARGE)
+            except (win32pdh.error, OSError):
+                pass
         for key, handle in self._handles.items():
             try:
-                if key == "system_gpu_usage":
+                if key == _PROCESS_ID_COUNTER:
+                    continue
+                if key in _SCALAR_COUNTERS:
+                    fmt = win32pdh.PDH_FMT_DOUBLE
+                    if key == "system_cpu_utility":
+                        fmt |= win32pdh.PDH_FMT_NOCAP100
+                    _, value = win32pdh.GetFormattedCounterValue(handle, fmt)
+                    if math.isfinite(value) and value >= 0:
+                        values[key] = value
+                elif key in _PROCESS_MEMORY_COUNTERS:
+                    instances = _read_array(handle, win32pdh.PDH_FMT_LARGE)
+                    by_pid = {process_ids[name]: value for name, value in instances.items()
+                              if process_ids.get(name) in pids}
+                    if by_pid.keys() == pids:
+                        values[key] = sum(by_pid.values()) / _MIB
+                elif key == "system_gpu_usage":
                     if self._engine_ready:
                         values.update(_engine_usage(_read_array(handle, win32pdh.PDH_FMT_DOUBLE)))
                     self._engine_ready = True

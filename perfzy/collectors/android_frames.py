@@ -1,5 +1,5 @@
 """Ordered actual-present timestamps from SurfaceFlinger --latency."""
-from ..domain.jank import FrameJankTracker
+from ..domain.jank import DisplayFrameMetrics, FrameJankTracker
 from ..domain.validation import MAX_FRAME_TIME_MS
 
 FRAME_SOURCE = 'Android SurfaceFlinger --latency'
@@ -8,6 +8,7 @@ FRAME_SOURCE = 'Android SurfaceFlinger --latency'
 class AndroidPresentFrames:
     def __init__(self):
         self.tracker = FrameJankTracker()
+        self.display_metrics = DisplayFrameMetrics()
         self.layer = ''
         self.last = None
         self.anchor = None
@@ -18,6 +19,7 @@ class AndroidPresentFrames:
     def reset(self):
         self.last = self.anchor = None
         self.tracker.reset()
+        self.display_metrics.reset()
         self.epoch += 1
 
     def read(self, text, layer, elapsed):
