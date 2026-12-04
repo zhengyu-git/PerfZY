@@ -1,0 +1,5 @@
+{
+    "FileVersion": 3,
+    "DisableEnginePluginsByDefault": true,
+    "Modules": [{"Name": "PerfZYAnalysis", "Type": "Editor", "LoadingPhase": "Default"}]
+}
