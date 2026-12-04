@@ -1,4 +1,7 @@
 include setup.py setup.cfg README.md LICENSE
+include docs/弱网测试.md
+recursive-include tools/windivert *.dll *.sys *.txt LICENSE
+recursive-include tools/gnirehtet *.exe *.apk *.txt LICENSE
 include docs/PythonSDK使用说明.md docs/自定义上传接口.md
 recursive-include examples *.py
 include assets/report_template_v10.html assets/report_workbench.css
@@ -8,3 +11,10 @@ include assets/perfzy-icon-rounded-v2.ico
 include tools/ios_bridge.py tools/PresentMon-LICENSE.txt tools/NOTICE.txt
 
 include assets/report_theme.css assets/report_theme.js
+include assets/PerfZY-Trace.wprp
+include assets/deep_report.html assets/deep_report.js
+include tools/trace_processor_shell.exe tools/Perfetto-LICENSE.txt
+include docs/深度分析功能对照.md
+recursive-include tools/unity *.cs
+recursive-include tools/ue_analysis *.uproject *.uplugin *.cs *.cpp *.h *.dll *.modules
+include assets/i18n/en.json
