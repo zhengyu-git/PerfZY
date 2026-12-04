@@ -5,7 +5,7 @@ import math
 import struct
 
 from ..domain.validation import MAX_FRAME_TIME_MS
-from ..domain.jank import JANK_METRICS
+from ..domain.jank import DISPLAY_FRAME_METRICS, JANK_METRICS
 
 FRAME_EVENT_ID = 0x31800318
 FRAME_FILTERS = {0x25990000, 0x31B00000, 0x31800108}
@@ -13,7 +13,7 @@ FRAME_SOURCE = 'iOS CoreProfileSessionTap'
 RECORD = struct.Struct('<Q32sQIIQ')
 FPS_CONTRACT = 'ios-coreprofile-interval-fps-v1'
 FRAME_RATE_METRICS = frozenset({'fps', 'frame_time'})
-TRACE_METRICS = JANK_METRICS | FRAME_RATE_METRICS
+TRACE_METRICS = JANK_METRICS | DISPLAY_FRAME_METRICS | FRAME_RATE_METRICS
 
 
 def fps_from_intervals(frames):
@@ -92,10 +92,14 @@ async def stream_ios_frames(dvt, emit):
         emit({'type': 'frame_status', 'available': False,
               'message': 'iOS 逐帧通道不可用，FPS 回退计数器，Jank / Big Jank 保持缺失：' + str(error)[:350]})
     finally:
+        channel = getattr(tap, '_channel', None)
         if tap is not None and entered and not foreign_owner:
             with suppress(Exception):
-                await asyncio.wait_for(tap.__aexit__(None, None, None), 3)
-        channel = getattr(tap, '_channel', None)
+                invoke = getattr(getattr(channel, 'service', None), 'invoke', None)
+                # Wait for the device to handle Stop before closing DVT. The
+                # default no-reply teardown can race a new kperf recording.
+                stopping = invoke('stop') if invoke is not None else tap.__aexit__(None, None, None)
+                await asyncio.wait_for(stopping, 3)
         if channel is not None:
             with suppress(Exception):
                 await asyncio.wait_for(channel.close(), 3)

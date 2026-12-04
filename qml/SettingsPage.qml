@@ -7,13 +7,14 @@ Rectangle {
     objectName: "settingsPage"
     property string section: "appearance"
     property var uploader: null
+    readonly property var languageControl: typeof uiLanguage !== "undefined" ? uiLanguage : null
     readonly property bool connectionDialogVisible: settingsPanel.connectionDialogVisible
     readonly property var sections: [
-        {key: "appearance", title: "外观", icon: "sun", description: "选择界面的显示模式。"},
-        {key: "capture", title: "采集与截图", icon: "capture", description: "管理采样间隔、截图和设备相关的采集选项。"},
-        {key: "report", title: "报告导出", icon: "report", description: "设置本地报告的导出选项。"},
-        {key: "upload", title: "上传设置", icon: "upload", description: "配置上传记录时使用的自定义服务。"},
-        {key: "diagnostic", title: "连接诊断", icon: "connection", description: "检查设备连接、采集组件和权限。"}
+        {key: "appearance", title: qsTr("外观"), icon: "sun", description: qsTr("选择界面的显示模式。")},
+        {key: "capture", title: qsTr("采集与截图"), icon: "capture", description: qsTr("管理采样间隔、截图和设备相关的采集选项。")},
+        {key: "report", title: qsTr("报告导出"), icon: "report", description: qsTr("设置本地报告的导出选项。")},
+        {key: "upload", title: qsTr("上传设置"), icon: "upload", description: qsTr("配置上传记录时使用的自定义服务。")},
+        {key: "diagnostic", title: qsTr("连接诊断"), icon: "connection", description: qsTr("检查设备连接、采集组件和权限。")}
     ]
     readonly property var currentSection: sections.filter(function(item) { return item.key === page.section })[0] || sections[0]
     color: Theme.window
@@ -23,7 +24,7 @@ Rectangle {
             Layout.preferredWidth: 218; Layout.fillHeight: true; color: Theme.sidebar
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 14; spacing: 5
-                Text { text: "设置"; color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.margins: 10; Layout.bottomMargin: 24 }
+                Text { text: qsTr("设置"); color: Theme.text; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.margins: 10; Layout.bottomMargin: 24 }
                 Repeater {
                     model: page.sections
                     delegate: Button {
@@ -41,7 +42,7 @@ Rectangle {
                     }
                 }
                 Item { Layout.fillHeight: true }
-                Text { Layout.margins: 10; visible: page.section !== "upload"; text: "设置会自动保存"; color: Theme.muted; font.pixelSize: 11 }
+                Text { Layout.margins: 10; visible: page.section !== "upload"; text: qsTr("设置会自动保存"); color: Theme.muted; font.pixelSize: 11 }
             }
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
         }
@@ -56,11 +57,11 @@ Rectangle {
                 radius: 12; color: Theme.content; border.color: Theme.border
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 22; spacing: 16
-                    Text { text: "显示模式"; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    Text { text: qsTr("显示模式"); color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold }
                     RowLayout {
                         spacing: 16
                         Repeater {
-                            model: [{key: "light", title: "浅色", glyph: "sun"}, {key: "dark", title: "深色", glyph: "moon"}]
+                            model: [{key: "light", title: qsTr("浅色"), glyph: "sun"}, {key: "dark", title: qsTr("深色"), glyph: "moon"}]
                             delegate: Button {
                                 id: themeButton
                                 required property var modelData
@@ -78,7 +79,41 @@ Rectangle {
                         }
                         Item { Layout.fillWidth: true }
                     }
-                    Text { text: "切换后立即生效，下次启动保留你的选择。"; color: Theme.muted; font.pixelSize: 11 }
+                    Text { text: qsTr("切换后立即生效，下次启动保留你的选择。"); color: Theme.muted; font.pixelSize: 11 }
+                }
+            }
+            Rectangle {
+                Layout.fillWidth: true; Layout.maximumWidth: 820
+                Layout.preferredHeight: languageRow.implicitHeight + 36
+                visible: page.section === "appearance" && page.languageControl !== null
+                radius: 12; color: Theme.content; border.color: Theme.border
+                RowLayout {
+                    id: languageRow
+                    anchors.fill: parent; anchors.margins: 18; spacing: 16
+                    ColumnLayout {
+                        Layout.fillWidth: true; spacing: 5
+                        Text {
+                            objectName: "interfaceLanguageTitle"
+                            text: qsTr("界面语言"); color: Theme.text
+                            font.pixelSize: 14; font.weight: Font.DemiBold
+                        }
+                        Text {
+                            Layout.fillWidth: true; wrapMode: Text.WordWrap
+                            text: qsTr("切换桌面界面的中英文。")
+                            color: Theme.muted; font.pixelSize: 12
+                        }
+                    }
+                    CaptureComboBox {
+                        objectName: "interfaceLanguageSelector"
+                        Layout.preferredWidth: 160
+                        Accessible.name: qsTr("界面语言")
+                        model: ["简体中文", "English"]
+                        currentIndex: page.languageControl && page.languageControl.language === "en" ? 1 : 0
+                        onActivated: function(index) {
+                            if (page.languageControl)
+                                page.languageControl.setLanguage(index === 1 ? "en" : "zh_CN")
+                        }
+                    }
                 }
             }
             SettingsPanel {

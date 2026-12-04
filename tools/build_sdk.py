@@ -28,10 +28,9 @@ def main():
     bundle = output / f'PerfZY-Python-SDK-{version}'
     bundle.mkdir(exist_ok=True)
     files = [(wheel, bundle / wheel.name),
-             (ROOT / 'docs/PythonSDK使用说明.md', bundle / '使用说明.md'),
-             (ROOT / 'LICENSE', bundle / 'LICENSE')]
+             (ROOT / 'docs/PythonSDK使用说明.md', bundle / '使用说明.md')]
     files.extend((ROOT / 'examples' / name, bundle / 'examples' / name) for name in
-                 ('python_automation.py', 'pytest_perfzy_example.py', 'merge_and_report.py'))
+                 ('python_automation.py', 'pytest_perfzy_example.py', 'merge_and_convert.py'))
     for source, destination in files:
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)

@@ -37,7 +37,7 @@ Rectangle {
                 required property string modelData
                 objectName: "windowButton:" + modelData
                 width: 46; height: bar.height
-                Accessible.name: modelData === "close" ? "关闭" : modelData === "minimize" ? "最小化" : "最大化 / 还原"
+                Accessible.name: modelData === "close" ? qsTr("关闭") : modelData === "minimize" ? qsTr("最小化") : qsTr("最大化 / 还原")
                 contentItem: Item {
                     IconGlyph {
                         anchors.centerIn: parent; width: 16; height: 16

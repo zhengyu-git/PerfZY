@@ -31,8 +31,7 @@ def test_ios_layout_is_compact_complete_and_units_are_separate():
     assert by_key['network']['tier'] == 'system'
     assert by_key['frame']['tier'] == 'advanced'
     note = by_key['frame']['capabilityNote']
-    assert all(name in note for name in ('Jank', 'Big Jank', 'Small Jank', 'FrameTimes'))
-    assert '暂不可采集' in note and '1000/FPS' in note
+    assert all(name in note for name in ('FTime', 'Jank', 'BigJank', 'CoreProfile', '1000/FPS'))
     assert by_key['frame']['metricKeys'] == ['frame_time']
     assert 'Estimated' in by_key['frame']['title']
 

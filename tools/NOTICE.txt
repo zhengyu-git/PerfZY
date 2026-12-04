@@ -1,3 +1,9 @@
+Perfetto Trace Processor v59.1 (Windows x64)
+Copyright The Android Open Source Project and Perfetto authors.
+License: Apache-2.0. See Perfetto-LICENSE.txt.
+Official binary: https://commondatastorage.googleapis.com/perfetto-luci-artifacts/v59.1/windows-amd64/trace_processor_shell.exe
+SHA-256: 3acc5aca1c764541033a82ba3bb0a47524b5c3c0aa194eea8d9a7b0cdb346bdc
+
 ==============================================================================
 Android used by:
   sdk-repo-windows-platform-tools.zip

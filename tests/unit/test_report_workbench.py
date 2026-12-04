@@ -18,6 +18,14 @@ def test_generated_workbench_has_no_demo_assets(tmp_path):
     text = report.read_text(encoding='utf8')
     assert 'id="report-workbench-theme"' in text
     assert 'id="report-workbench-layout"' in text
+    assert 'data-report-loading>' in text
+    assert text.index('id="report-loading"') < text.index('id="reportData"')
+    shell = text.split('<script id="reportData"', 1)[0]
+    assert '<body class="report-workbench">' in shell
+    assert 'id="studioSidebar"' in shell and 'id="section-scenes"' in shell
+    assert 'id="globalRange"' in shell and 'id="reportHealth"' in shell
+    assert 'copy.setAttribute("data-report-loading","")' in text
+    assert "document.documentElement.removeAttribute('data-report-loading')" in text
     assert 'decimateMetricSegment' in text
     assert 'studioSidebar' in text
     assert '__PERFZY_' not in text
@@ -25,7 +33,10 @@ def test_generated_workbench_has_no_demo_assets(tmp_path):
     assert 'previewScreenshotData' not in text
     assert '演示配图' not in text
     assert 'initializePreviewScreenshots' not in text
-    assert 'fetch(' not in text
+    # Network calls are confined to the explicit opt-in AI panel.
+    without_ai = re.sub(r'<script id="report-ai-script">.*?</script>', '', text, flags=re.S)
+    assert 'fetch(' not in without_ai
+    assert 'id="report-ai-script"' in text
     assert '<script src=' not in text
     match = re.search(r'<script id="reportData" type="application/json">(.*?)</script>', text, re.S)
     payload = json.loads(match.group(1))

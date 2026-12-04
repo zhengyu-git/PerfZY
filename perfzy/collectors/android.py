@@ -12,7 +12,7 @@ from ..domain.models import Device, Sample, Target
 from ..runtime_paths import find_tool
 from ..domain.frame_statistics import FrameTimeDistribution
 from ..domain.validation import MAX_FRAME_TIME_MS
-from ..domain.jank import JANK_CONTRACT, JANK_METRICS
+from ..domain.jank import DISPLAY_FRAME_METRICS, JANK_CONTRACT, JANK_METRICS
 from .android_frames import AndroidPresentFrames, FRAME_SOURCE as PRESENT_SOURCE
 from .base import Collector, FpsStabilizer
 from .android_shell import PersistentAdbShell, TelemetryReadError
@@ -21,8 +21,25 @@ from .discovery import discover_android
 from .targets import android_targets
 
 
+PRESENT_METRICS = JANK_METRICS | DISPLAY_FRAME_METRICS
 FRAME_METRICS = frozenset({"fps", "frame_time", "jank", "big_jank", "small_jank",
-                           "frame_time_p95", "frame_time_p99", "jank_rate", "dropped_frames"}) | JANK_METRICS
+                           "frame_time_p95", "frame_time_p99", "jank_rate", "dropped_frames"}) | PRESENT_METRICS
+MEMINFO_METRICS = frozenset({"memory", "java_heap", "native_heap", "graphics_memory", "swap_memory",
+                             "app_uss", "memory_growth", "android_private_dirty", "android_private_clean"})
+STATUS_METRICS = frozenset({"app_rss", "app_threads", "android_virtual_memory"})
+CHIP_TEMPERATURES = {"cpu_temperature": "cpu", "gpu_temperature": "gpu", "npu_temperature": "npu"}
+
+
+def _active_display_refresh(text: str) -> float | None:
+    match = re.search(r"\bmActiveSfDisplayMode=[^\r\n]*?\b(?:fps|refreshRate|peakRefreshRate)\s*=\s*([0-9.]+)", text)
+    if match:
+        try:
+            rate = float(match[1])
+        except ValueError:
+            return None
+        if 0 < rate <= 1000:
+            return rate
+    return None
 
 
 class AndroidCollector(Collector):
@@ -240,10 +257,8 @@ class AndroidCollector(Collector):
         cannot be interpreted against the replacement process's baselines.
         """
         process_metrics = {
-            "app_cpu", "total_cpu", "app_rss", "app_threads", "app_gpu_memory",
-            "memory", "java_heap", "native_heap", "graphics_memory", "swap_memory",
-            "app_uss", "memory_growth", "network_send", "network_recv",
-            *FRAME_METRICS,
+            "app_cpu", "total_cpu", "app_gpu_memory", "network_send", "network_recv",
+            *FRAME_METRICS, *MEMINFO_METRICS, *STATUS_METRICS,
         }
         if (not process_metrics & self._enabled or not self._package
                 or elapsed - self._last_pid_refresh_elapsed < 5.0):
@@ -413,7 +428,7 @@ class AndroidCollector(Collector):
 
     def _read_thermal(self, *arguments, timeout=8.0):
         if not self._thermal_paths:
-            raw = self._shell("sh", "-c", "for z in /sys/class/thermal/thermal_zone*; do t=; IFS= read -r t < $z/type; case $t in *cpu*|*CPU*|*cpuss*|*CPUSS*|*gpu*|*GPU*|*gpuss*|*GPUSS*) v=; IFS= read -r v < $z/temp; echo $z/temp:$t:$v;; esac; done", timeout=timeout)
+            raw = self._shell("sh", "-c", "for z in /sys/class/thermal/thermal_zone*; do t=; IFS= read -r t < $z/type; case $t in *[cC][pP][uU]*|*[gG][pP][uU]*|*[nN][pP][uU]*) v=; IFS= read -r v < $z/temp; echo $z/temp:$t:$v;; esac; done", timeout=timeout)
             rows = []
             paths = []
             for line in raw.splitlines():
@@ -500,7 +515,7 @@ class AndroidCollector(Collector):
         if FRAME_METRICS & self._enabled and not self._frame_tracking:
             self._enable_frame_tracking()
         values: dict[str, float | None] = {}
-        values.update({key: None for key in self._enabled & JANK_METRICS})
+        values.update({key: None for key in self._enabled & PRESENT_METRICS})
         observed_elapsed: dict[str, float] = {}
         memory_checked = False
         memory_reading = None
@@ -508,7 +523,8 @@ class AndroidCollector(Collector):
         planned = {}
         light = {}
         batch_future = None
-        light_names = {"cpu_snapshot", "proc_stat", "status", "current", "cpu_hardware", "gpu", "network"}
+        light_names = {"cpu_snapshot", "proc_stat", "status", "current", "cpu_hardware", "gpu", "network",
+                       "available_memory", "screen_brightness"}
 
         def memory_output() -> str:
             nonlocal memory_checked, memory_reading
@@ -557,7 +573,7 @@ class AndroidCollector(Collector):
             arguments, timeout = planned.get(name, (arguments, timeout))
             return self._shell(*arguments, timeout=timeout)
 
-        needs_distribution = bool((FRAME_METRICS - {"fps", "frame_time"} - JANK_METRICS) & self._enabled)
+        needs_distribution = bool((FRAME_METRICS - {"fps", "frame_time"} - PRESENT_METRICS) & self._enabled)
         if FRAME_METRICS & self._enabled:
             prefetch("surface", "dumpsys", "SurfaceFlinger", "--timestats", "-dump", timeout=5.0)
             if needs_distribution:
@@ -571,14 +587,17 @@ class AndroidCollector(Collector):
                 prefetch("top", "top", "-b", "-n", "1", "-p", self._pid, timeout=4.0)
         if any(key.startswith("cpu_core_") and key.endswith("_usage") for key in self._enabled):
             prefetch("proc_stat", "cat", "/proc/stat")
-        memory_keys = {"memory", "java_heap", "native_heap", "graphics_memory", "swap_memory", "app_uss", "memory_growth"}
-        if (memory_keys | {"app_gpu_memory"}) & self._enabled:
-            if self._enabled & {"memory", "java_heap", "native_heap", "graphics_memory", "swap_memory", "app_uss", "memory_growth"}:
-                prefetch("meminfo", "dumpsys", "meminfo", "--local", self._package, timeout=4.0)
-            if "app_gpu_memory" in self._enabled:
-                prefetch("gpu_dump", "dumpsys", "gpu", timeout=4.0)
-        if {"app_rss", "app_threads"} & self._enabled:
+        memory_keys = self._enabled & MEMINFO_METRICS
+        if memory_keys:
+            prefetch("meminfo", "dumpsys", "meminfo", "--local", self._package, timeout=4.0)
+        if "app_gpu_memory" in self._enabled:
+            prefetch("gpu_dump", "dumpsys", "gpu", timeout=4.0)
+        if STATUS_METRICS & self._enabled:
             prefetch("status", "cat", f"/proc/{self._pid}/status")
+        if "available_memory" in self._enabled:
+            prefetch("available_memory", "cat", "/proc/meminfo")
+        if "screen_brightness" in self._enabled:
+            prefetch("screen_brightness", "settings", "get", "system", "screen_brightness")
         if {"temperature", "power", "battery_level", "battery_current", "battery_voltage"} & self._enabled:
             prefetch("battery", "dumpsys", "battery")
             if {"power", "battery_current"} & self._enabled:
@@ -673,7 +692,7 @@ class AndroidCollector(Collector):
                 metric_sources["fps"] = "surfaceflinger_counter"
             distribution_source = ("gfxinfo_framestats" if frame_times else
                                    "surface_histogram" if distribution.count else "")
-            for key in FRAME_METRICS - {"fps", "frame_time"}:
+            for key in FRAME_METRICS - {"fps", "frame_time"} - PRESENT_METRICS:
                 if key in self._enabled and distribution_source:
                     metric_sources[key] = distribution_source
             if "frame_time" in self._enabled:
@@ -706,7 +725,7 @@ class AndroidCollector(Collector):
                 self._last_surface_name = surface_name
                 self._last_surface_histogram = current_histogram
             self._last_surface_counts = {row[0]: row[1] for row in surface_rows}
-            if self._enabled & JANK_METRICS:
+            if self._enabled & PRESENT_METRICS:
                 layer = surface_name or self._present_layer
                 if not layer:
                     listing = self._background_output('present_layers', 'dumpsys', 'SurfaceFlinger', '--list', timeout=2.0, refresh_seconds=5.0)
@@ -728,6 +747,9 @@ class AndroidCollector(Collector):
                     for key in self._enabled & JANK_METRICS:
                         values[key] = jank_values[key]
                         metric_sources[key] = PRESENT_SOURCE
+                    display_metrics = self._present_jank.display_metrics.sample(presents, self._enabled)
+                    values.update(display_metrics)
+                    metric_sources.update(dict.fromkeys(display_metrics, PRESENT_SOURCE))
             else:
                 self._present_jank.reset()
             self._last_elapsed = elapsed
@@ -799,9 +821,15 @@ class AndroidCollector(Collector):
                                                                if total_delta > 0 else None)
             self._last_cpu_times = current_cpu_times
 
-        if {"memory", "java_heap", "native_heap", "graphics_memory", "app_gpu_memory", "swap_memory", "app_uss", "memory_growth"} & self._enabled:
+        if memory_keys or "app_gpu_memory" in self._enabled:
             meminfo = (output("meminfo", "dumpsys", "meminfo", "--local", self._package, timeout=4.0)
-                       if self._enabled & {"memory", "java_heap", "native_heap", "graphics_memory", "swap_memory", "app_uss", "memory_growth"} else "")
+                       if memory_keys else "")
+            # Package names can match several processes. Consume only the
+            # selected PID's section when dumpsys prints process headers.
+            sections = re.split(r"^\*\* MEMINFO in pid (\d+)\b[^\r\n]*", meminfo, flags=re.M)
+            if len(sections) > 1:
+                meminfo = next((section for pid, section in zip(sections[1::2], sections[2::2])
+                                if pid == str(self._pid)), "")
             total = re.search(r"TOTAL\s+(\d+)", meminfo)
             if "memory" in self._enabled:
                 values["memory"] = float(total.group(1)) / 1024 if total else None
@@ -810,9 +838,15 @@ class AndroidCollector(Collector):
                 self._baseline_pss_mb = total_pss_mb
             if "memory_growth" in self._enabled:
                 values["memory_growth"] = total_pss_mb - self._baseline_pss_mb if total_pss_mb is not None and self._baseline_pss_mb is not None else None
-            if "app_uss" in self._enabled:
-                total_row = re.search(r"^\s*TOTAL\s+(\d+)\s+(\d+)\s+(\d+)", meminfo, re.M)
-                values["app_uss"] = (float(total_row.group(2)) + float(total_row.group(3))) / 1024 if total_row else None
+            if memory_keys & {"app_uss", "android_private_dirty", "android_private_clean"}:
+                total_row = re.search(r"^[ \t]*TOTAL[ \t]+\d+[ \t]+(\d+)[ \t]+(\d+)\b", meminfo, re.M)
+                if total_row:
+                    dirty, clean = (float(field) / 1024 for field in total_row.groups())
+                    for key, value in (("app_uss", dirty + clean), ("android_private_dirty", dirty),
+                                       ("android_private_clean", clean)):
+                        if key in memory_keys:
+                            values[key] = value
+                            metric_sources[key] = "dumpsys meminfo Private Dirty / Clean"
             rows = {}
             for label, amount in re.findall(r"^\s*(Native Heap|Dalvik Heap|Graphics)\s+(\d+)", meminfo, re.M):
                 rows[label] = float(amount) / 1024
@@ -837,11 +871,11 @@ class AndroidCollector(Collector):
                 swap = re.search(r"TOTAL SWAP PSS:\s*(\d+)", meminfo)
                 values["swap_memory"] = float(swap.group(1)) / 1024 if swap else None
             if memory_reading is not None:
-                for key in memory_keys & self._enabled:
+                for key in memory_keys:
                     if values.get(key) is not None:
                         observed_elapsed[key] = self._memory_last_sample_elapsed
 
-        if {"app_rss", "app_threads"} & self._enabled:
+        if STATUS_METRICS & self._enabled:
             status = output("status", "cat", f"/proc/{self._pid}/status", timeout=3.0)
             if "app_rss" in self._enabled:
                 rss = re.search(r"^VmRSS:\s+(\d+)\s+kB", status, re.M)
@@ -849,6 +883,34 @@ class AndroidCollector(Collector):
             if "app_threads" in self._enabled:
                 threads = re.search(r"^Threads:\s+(\d+)", status, re.M)
                 values["app_threads"] = float(threads.group(1)) if threads else None
+            if "android_virtual_memory" in self._enabled:
+                size = re.search(r"^VmSize:[ \t]+(\d+)[ \t]+kB\b", status, re.M)
+                if size:
+                    values["android_virtual_memory"] = float(size[1]) / 1024
+                    metric_sources["android_virtual_memory"] = "/proc/PID/status VmSize"
+
+        if "available_memory" in self._enabled:
+            memory = output("available_memory", "cat", "/proc/meminfo")
+            available = re.search(r"^MemAvailable:[ \t]+(\d+)[ \t]+kB\b", memory, re.M)
+            if available:
+                values["available_memory"] = float(available[1]) / 1024
+                metric_sources["available_memory"] = "/proc/meminfo MemAvailable"
+        if "screen_brightness" in self._enabled:
+            brightness = output("screen_brightness", "settings", "get", "system", "screen_brightness").strip()
+            if re.fullmatch(r"[0-9]{1,10}", brightness):
+                values["screen_brightness"] = float(brightness)
+                metric_sources["screen_brightness"] = "Android Settings.System SCREEN_BRIGHTNESS"
+        if "screen_refresh_rate" in self._enabled:
+            display = self._background_output("display_mode", "dumpsys", "display", refresh_seconds=2.0, timeout=5.0)
+            if (rate := _active_display_refresh(display)) is not None:
+                values["screen_refresh_rate"] = rate
+                metric_sources["screen_refresh_rate"] = "dumpsys display active SurfaceFlinger mode"
+        if "thermal_status" in self._enabled:
+            thermal = self._background_output("thermal_status", "dumpsys", "thermalservice", refresh_seconds=5.0, timeout=4.0)
+            severity = re.search(r"^\s*Thermal Status:[ \t]*([0-6])[ \t]*$", thermal, re.M)
+            if severity:
+                values["thermal_status"] = float(severity[1])
+                metric_sources["thermal_status"] = "dumpsys thermalservice Thermal Status"
 
         if {"temperature", "power", "battery_level", "battery_current", "battery_voltage"} & self._enabled:
             battery = output("battery", "dumpsys", "battery", timeout=3.0)
@@ -906,10 +968,10 @@ class AndroidCollector(Collector):
                 key = f"cpu_core_{core}_clock"
                 if key in self._enabled: values[key] = current / 1000.0
         thermal_text = ""
-        if {"cpu_temperature", "gpu_temperature"} & self._enabled:
+        if CHIP_TEMPERATURES.keys() & self._enabled:
             thermal_text = self._background_output("thermal",
                 "sh", "-c",
-                "for z in /sys/class/thermal/thermal_zone*; do t=; IFS= read -r t < $z/type; case $t in *cpu*|*CPU*|*cpuss*|*CPUSS*|*gpu*|*GPU*|*gpuss*|*GPUSS*) v=; IFS= read -r v < $z/temp; echo $t:$v;; esac; done",
+                "for z in /sys/class/thermal/thermal_zone*; do t=; IFS= read -r t < $z/type; case $t in *[cC][pP][uU]*|*[gG][pP][uU]*|*[nN][pP][uU]*) v=; IFS= read -r v < $z/temp; echo $t:$v;; esac; done",
                 refresh_seconds=5.0, timeout=8.0)
         gpu_metrics = {"gpu", "gpu_frequency", "gpu_max_frequency", "gpu_clock_load", "gpu_busy_time"}
         if gpu_metrics & self._enabled:
@@ -943,6 +1005,12 @@ class AndroidCollector(Collector):
                 if -20 < value < 150:
                     temperatures.append(value)
             values["cpu_temperature"] = max(temperatures, default=None)
+        if "npu_temperature" in self._enabled:
+            temperatures = [float(raw) / 1000.0 for raw in
+                            re.findall(r"^[^:]*npu[^:]*:(-?\d+)$", thermal_text, re.I | re.M)]
+            values["npu_temperature"] = max((value for value in temperatures if -20 < value < 150), default=None)
+            if values["npu_temperature"] is not None:
+                metric_sources["npu_temperature"] = "Android sysfs NPU thermal zones"
 
         if {"network_send", "network_recv"} & self._enabled:
             traffic = output("network", "cat", f"/proc/{self._pid}/net/dev", timeout=3.0)
@@ -982,8 +1050,8 @@ class AndroidCollector(Collector):
         return self.audited_sample(elapsed, values, 'Android proc / sysfs / dumpsys',
             observed_elapsed=observed_elapsed, frames=tuple(raw_frames),
             raw_values=raw_frame_values,
-            sources={key: metric_sources.get(key, 'Android frame source unavailable')
-                     for key in FRAME_METRICS if key in values},
+             sources={**{key: 'Android frame source unavailable' for key in FRAME_METRICS if key in values},
+                      **metric_sources},
             adjustments={key: 'long_complete_frame_needs_review'
                          for key in ('frame_time', 'frame_time_p95', 'frame_time_p99')
                          if key in values and long_frame > 5000})
@@ -1014,7 +1082,7 @@ class AndroidCollector(Collector):
                 "jank_contract": JANK_CONTRACT, "present_frame_source": PRESENT_SOURCE,
                 "present_frame_layer": self._present_layer, "present_frame_error": self._present_jank.error,
                 "present_frame_lost_windows": self._present_jank.lost_windows,
-                "unsupported_metrics": {key: self._present_jank.error for key in self._enabled & JANK_METRICS}
+                "unsupported_metrics": {key: self._present_jank.error for key in self._enabled & PRESENT_METRICS}
                                        if self._present_jank.error else {},
                 "sample_interval_ms": self._sample_interval_ms,
                 "metric_sources": metric_sources,

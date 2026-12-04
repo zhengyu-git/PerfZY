@@ -8,7 +8,7 @@ ListView {
     property var formatRow: function(row) { return JSON.stringify(row) }
     property string actionText: ""
     property string secondaryActionText: ""
-    property string emptyText: "暂无结果；请按上方操作步骤选择记录并开始分析。"
+    property string emptyText: qsTr("暂无结果；请按上方操作步骤选择记录并开始分析。")
     signal activated(int rowIndex, var row)
     signal secondaryActivated(int rowIndex, var row)
     model: rows

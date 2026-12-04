@@ -80,14 +80,15 @@ for enabled in (True, False):
 from PySide6.QtCore import QPointF
 from PySide6.QtQuick import QQuickItem
 status = window.findChild(QQuickItem, 'statusProbe')
-log_button = window.findChild(QQuickItem, 'runtimeLogButton')
 close_button = window.findChild(QQuickItem, 'closeSessionViewButton')
-assert log_button.isVisible() and close_button.isVisible()
-assert log_button.parentItem() == close_button.parentItem(), 'Status actions must share one row'
-first = log_button.mapToScene(QPointF(0, 0))
+assert close_button.isVisible()
 second = close_button.mapToScene(QPointF(0, 0))
-assert abs(first.y() - second.y()) < 1
-assert first.x() + log_button.width() + 4 <= second.x(), 'Log and close must not overlap'
 assert second.y() + close_button.height() <= status.y() + status.height()
+assert second.x() + close_button.width() <= status.x() + status.width()
+# Logs are opened by the navigation rail in the current UI, through this method.
+from PySide6.QtCore import QMetaObject
+assert QMetaObject.invokeMethod(status, 'openDetails')
+settle(.2)
+assert window.findChild(QObject, 'statusDetailDialog').property('visible')
 window.close()
 print('disabled hover, interaction isolation, contrast and viewing-state button layout verified')

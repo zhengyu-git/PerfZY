@@ -209,21 +209,20 @@ async def stream_sysmon(dvt: DvtProvider, executable: str, bundle_id: str, inter
         async for raw in tap:
             if not isinstance(raw, dict):
                 continue
-            processes = raw.get("Processes") or {}
-            if not isinstance(processes, dict):
-                continue
-            selected = None
-            for pid, values in processes.items():
-                try:
-                    row = dict(values) if isinstance(values, dict) else dict(zip(tap.process_attributes_cls.__dataclass_fields__, values))
-                except (TypeError, ValueError):
-                    continue
-                row["pid"] = pid
-                if process_matches(row, executable, bundle_id):
-                    selected = row
-                    break
-            system = normalize_system_metrics(raw, tap)
-            emit({"type": "sysmon", "timestamp": time.time(), "process": selected, "system": system})
+            event = {"type": "sysmon", "timestamp": time.time(), "system": normalize_system_metrics(raw, tap)}
+            processes = raw.get("Processes")
+            if isinstance(processes, dict):
+                event["process"] = None
+                for pid, values in processes.items():
+                    try:
+                        row = dict(values) if isinstance(values, dict) else dict(zip(tap.process_attributes_cls.__dataclass_fields__, values))
+                    except (TypeError, ValueError):
+                        continue
+                    row["pid"] = pid
+                    if process_matches(row, executable, bundle_id):
+                        event["process"] = row
+                        break
+            emit(event)
 
 
 async def stream_target_presence(dvt, executable, bundle_id, interval):
@@ -263,6 +262,71 @@ async def stream_battery(udid: str, interval: int) -> None:
             await client.close()
 
 
+def _source_settings(plan):
+    # Sysmontap already reports device CPU if CPU sampling is on. Selecting
+    # TotalCPU in that case only changes which values the desktop consumes.
+    settings = {"sysmon": (
+        plan["interval"], tuple(plan["process_fields"]), tuple(plan["system_fields"]),
+        plan["cpu"], plan["footprint"],
+    ) if plan["sysmon"] else (plan["guard_interval"],)}
+    if plan["graphics"]:
+        settings["graphics"] = ()
+    if plan["frames"]:
+        settings["frames"] = ()
+    if plan["battery"]:
+        settings["battery"] = (plan["interval"],)
+    return settings
+
+
+async def stream_metrics(dvt, executable, bundle_id, udid, plan, queue) -> None:
+    tasks = {}
+    active = {}
+    update = None
+    try:
+        while plan is not None:
+            settings = _source_settings(plan)
+            changed = {name for name in active.keys() | settings.keys() if active.get(name) != settings.get(name)}
+            replaced = [tasks.pop(name) for name in changed if name in tasks]
+            for task in replaced:
+                task.cancel()
+            if replaced:
+                await asyncio.gather(*replaced, return_exceptions=True)
+
+            emit({"type": "configuration", **plan, "changed_sources": sorted(changed)})
+            if "sysmon" not in tasks:
+                system_stream = (stream_sysmon(dvt, executable, bundle_id, plan["interval"], plan)
+                                 if plan["sysmon"] else
+                                 stream_target_presence(dvt, executable, bundle_id, plan["guard_interval"]))
+                tasks["sysmon"] = asyncio.create_task(system_stream)
+            if "graphics" in settings and "graphics" not in tasks:
+                tasks["graphics"] = asyncio.create_task(stream_graphics(dvt))
+            if "battery" in settings and "battery" not in tasks:
+                tasks["battery"] = asyncio.create_task(stream_battery(udid, plan["interval"]))
+            if "frames" in settings and "frames" not in tasks:
+                tasks["frames"] = asyncio.create_task(stream_ios_frames(dvt, emit))
+            active = settings
+
+            # Keep the original frame task while CPU and other subscriptions
+            # change. Stopping and immediately restarting it can leave kperf busy.
+            essential = [tasks[name] for name in ("sysmon", "graphics") if name in tasks]
+            update = asyncio.create_task(queue.get())
+            done, _ = await asyncio.wait([*essential, update], return_when=asyncio.FIRST_COMPLETED)
+            for task in essential:
+                if task in done:
+                    task.result()
+                    raise RuntimeError("iOS 指标通道意外结束")
+            plan = update.result()
+            while not queue.empty():
+                plan = queue.get_nowait()
+    finally:
+        pending = list(tasks.values())
+        if update is not None:
+            pending.append(update)
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
+
+
 async def cmd_stream(args: argparse.Namespace) -> None:
     executable = await app_executable(args.udid, args.bundle)
     if not executable:
@@ -287,35 +351,7 @@ async def cmd_stream(args: argparse.Namespace) -> None:
                         return
             threading.Thread(target=read_configuration, daemon=True, name="ios-config").start()
             plan = sampling_plan(args.metrics.split(",") if args.metrics is not None else DEFAULT_METRICS, args.interval)
-            while True:
-                emit({"type": "configuration", **plan})
-                tasks = [asyncio.create_task(stream_sysmon(dvt, executable, args.bundle, plan["interval"], plan)
-                         if plan["sysmon"] else stream_target_presence(dvt, executable, args.bundle, plan["guard_interval"]))]
-                if plan["graphics"]:
-                    tasks.append(asyncio.create_task(stream_graphics(dvt)))
-                if plan["battery"]:
-                    tasks.append(asyncio.create_task(stream_battery(args.udid, plan["interval"])))
-                if plan.get("frames"):
-                    tasks.append(asyncio.create_task(stream_ios_frames(dvt, emit)))
-                update = asyncio.create_task(queue.get())
-                try:
-                    # Battery diagnostics can be unavailable without ending the
-                    # performance session; only the main streams are essential.
-                    essential = tasks[:2] if plan["graphics"] else tasks[:1]
-                    done, _ = await asyncio.wait([*essential, update], return_when=asyncio.FIRST_COMPLETED)
-                    for task in essential:
-                        if task in done:
-                            task.result()
-                            raise RuntimeError("iOS 指标通道意外结束")
-                    plan = update.result()
-                    while not queue.empty():
-                        plan = queue.get_nowait()
-                    if plan is None:
-                        return
-                finally:
-                    for task in [*tasks, update]:
-                        task.cancel()
-                    await asyncio.gather(*tasks, update, return_exceptions=True)
+            await stream_metrics(dvt, executable, args.bundle, args.udid, plan, queue)
 
 
 async def cmd_screenshot(args: argparse.Namespace) -> None:

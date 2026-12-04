@@ -33,7 +33,7 @@ ApplicationWindow {
         historyPage.refreshFromTop()
     }
     function showNotification(title,message,level) {
-        notificationDialog.noticeTitle = title || "提示"
+        notificationDialog.noticeTitle = title || qsTr("提示")
         notificationDialog.noticeMessage = message || ""
         notificationDialog.noticeLevel = level || "error"
         notificationDialog.open()
@@ -44,13 +44,15 @@ ApplicationWindow {
         var remain = value % 60
         return (minutes < 10 ? "0" : "") + minutes + ":" + (remain < 10 ? "0" : "") + remain
     }
+    AIAnalysisPanel { id: aiPanel; parent: Overlay.overlay }
+    Connections { target: aiBridge; function onFocusRequested() { root.profilingMode = 3 } }
     WindowTargetPanel { id: windowTargetPanel; parent: Overlay.overlay }
     SceneMarkControls {
         id: sceneMarks
         hostWindow: root
         modalBlocked: exitConfirmDialog.visible || sceneDialog.visible || notificationDialog.visible
             || stopNamingDialog.visible || windowTargetPanel.visible
-            || metricPicker.visible || metricHealth.dialogVisible
+            || metricPicker.visible || metricHealth.dialogVisible || aiPanel.visible
             || settingsPage.connectionDialogVisible || statusPanel.logDialogVisible || uploadDialog.visible
         onStopApproved: function(exiting) {
             root.exitAfterSave = exiting
@@ -83,6 +85,11 @@ ApplicationWindow {
         metricPicker.open()
     }
     onClosing: function(close) {
+        if (!smokeTest && appController.deepAnalysis.busy) {
+            close.accepted = false
+            root.showNotification(qsTr("深度性能分析"), qsTr("跟踪正在录制或保存，请等本次操作完成后退出。"), "info")
+            return
+        }
         if (smokeTest || root.allowClose) {
             close.accepted = true
             return
@@ -96,6 +103,7 @@ ApplicationWindow {
             Qt.callLater(root.openMetricPicker)
         }
         if (exitPreview) exitConfirmDialog.open()
+        if (typeof aiPreview !== "undefined" && aiPreview) aiPanel.open()
     }
 
     WindowTitleBar { width: root.width; height: 40; hostWindow: root; onCaptureRequested: root.profilingMode = 0 }
@@ -108,18 +116,21 @@ ApplicationWindow {
             Layout.preferredWidth: 56; Layout.fillHeight: true; color: Theme.header
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 8; spacing: 9
-                NavButton { objectName: "capturePageButton"; glyph: "chart"; tip: "常规测试"; selected: root.profilingMode === 0; onClicked: root.profilingMode = 0 }
-                NavButton { objectName: "historyPageButton"; glyph: "history"; tip: "采集记录"; selected: root.profilingMode === 1; onClicked: root.openHistoryPage() }
-                NavButton { objectName: "recordViewerPageButton"; glyph: "view"; tip: "记录查看"; selected: root.profilingMode === 3; onClicked: root.profilingMode = 3 }
-                NavButton { objectName: "htmlReportsPageButton"; glyph: "report"; tip: "HTML 报告"; selected: root.profilingMode === 4; onClicked: root.profilingMode = 4 }
+                NavButton { objectName: "capturePageButton"; glyph: "chart"; tip: qsTr("常规测试"); selected: root.profilingMode === 0; onClicked: root.profilingMode = 0 }
+                NavButton { objectName: "weakNetworkPageButton"; glyph: "connection"; tip: qsTr("弱网场景测试"); selected: root.profilingMode === 6; onClicked: root.profilingMode = 6 }
+                NavButton { objectName: "deepAnalysisPageButton"; glyph: "sliders"; tip: qsTr("深度性能分析"); selected: root.profilingMode === 5; onClicked: root.profilingMode = 5 }
+                NavButton { objectName: "historyPageButton"; glyph: "history"; tip: qsTr("采集记录"); selected: root.profilingMode === 1; onClicked: root.openHistoryPage() }
+                NavButton { objectName: "recordViewerPageButton"; glyph: "view"; tip: qsTr("记录查看"); selected: root.profilingMode === 3; onClicked: root.profilingMode = 3 }
+                NavButton { objectName: "htmlReportsPageButton"; glyph: "report"; tip: qsTr("HTML 报告"); selected: root.profilingMode === 4; onClicked: root.profilingMode = 4 }
+                NavButton { objectName: "aiAnalysisButton"; glyph: "report"; tip: qsTr("AI 性能分析"); selected: aiPanel.visible; onClicked: aiPanel.open() }
                 Item { Layout.fillHeight: true }
-                NavButton { objectName: "logRailButton"; visible: root.profilingMode === 0; glyph: "log"; tip: "展开 / 收起日志"; selected: root.logsVisible && root.profilingMode === 0; onClicked: { if (root.profilingMode !== 0) { root.profilingMode = 0; root.logsVisible = true } else root.logsVisible = !root.logsVisible } }
+                NavButton { objectName: "logRailButton"; visible: root.profilingMode === 0; glyph: "log"; tip: qsTr("展开 / 收起日志"); selected: root.logsVisible && root.profilingMode === 0; onClicked: { if (root.profilingMode !== 0) { root.profilingMode = 0; root.logsVisible = true } else root.logsVisible = !root.logsVisible } }
                 NavButton {
                     objectName: "collapseSidebarButton"
                     readonly property bool expanded: recordViewer.showingRecord ? recordViewer.sidebarExpanded : root.leftExpanded
-                    visible: root.profilingMode === 0 || recordViewer.showingRecord
+                    visible: root.profilingMode === 0 || root.profilingMode === 5 || root.profilingMode === 6 || recordViewer.showingRecord
                     glyph: expanded ? "collapse" : "expand"
-                    tip: expanded ? "收起设备面板" : "展开设备面板"
+                    tip: expanded ? qsTr("收起设备面板") : qsTr("展开设备面板")
                     onClicked: {
                         if (recordViewer.showingRecord)
                             recordViewer.sidebarExpanded = !recordViewer.sidebarExpanded
@@ -127,7 +138,7 @@ ApplicationWindow {
                             root.leftExpanded = !root.leftExpanded
                     }
                 }
-                NavButton { objectName: "settingsPageButton"; glyph: "settings"; tip: "设置"; selected: root.profilingMode === 2; onClicked: root.profilingMode = 2 }
+                NavButton { objectName: "settingsPageButton"; glyph: "settings"; tip: qsTr("设置"); selected: root.profilingMode === 2; onClicked: root.profilingMode = 2 }
             }
         }
 
@@ -143,7 +154,7 @@ ApplicationWindow {
             Layout.minimumWidth: root.leftExpanded ? 260 : 0
             Layout.maximumWidth: root.leftExpanded ? 260 : 0
             Layout.fillHeight: true
-            visible: root.leftExpanded && root.profilingMode === 0
+            visible: root.leftExpanded && (root.profilingMode === 0 || root.profilingMode === 5 || root.profilingMode === 6)
             color: Theme.sidebar
             border.color: Theme.sidebar
 
@@ -164,12 +175,12 @@ ApplicationWindow {
                         anchors.fill: parent; anchors.margins: 14; spacing: 8
                         Text {
                             objectName: "capturePageHeading"
-                            text: "常规测试"; color: Theme.text
+                            text: root.profilingMode === 5 ? qsTr("深度性能分析") : root.profilingMode === 6 ? qsTr("弱网场景测试") : qsTr("常规测试"); color: Theme.text
                             font.pixelSize: 16; font.weight: Font.DemiBold
                             lineHeight: 24; lineHeightMode: Text.FixedHeight
                             Layout.fillWidth: true; Layout.bottomMargin: 6
                         }
-                        SidebarSectionHeading { objectName: "deviceSectionHeading"; text: "设备与应用" }
+                        SidebarSectionHeading { objectName: "deviceSectionHeading"; text: qsTr("设备与应用") }
                         Row {
                             Layout.fillWidth: true; Layout.preferredHeight: 34; spacing: 8
                             CaptureComboBox {
@@ -177,11 +188,11 @@ ApplicationWindow {
                                 objectName: "deviceSelector"
                                 readonly property var selectedDeviceInfo: currentIndex >= 0 && currentIndex < appController.devices.length ? appController.devices[currentIndex] : null
                                 width: 190; height: 34
-                                model: appController.devices; textRole: "name"
-                                enabled: !appController.collecting && !appController.busy
-                                disabledReason: appController.collecting ? "采集中设备已锁定，请停止采集后再切换。" : appController.busyReason
+                                model: appController.devices; textRole: "name"; translateLabels: true
+                                enabled: !appController.collecting && !appController.busy && !appController.weakNetwork.busy
+                                disabledReason: appController.collecting ? qsTr("采集中设备已锁定，请停止采集后再切换。") : appController.busyReason
                                 currentIndex: appController.selectedDeviceIndex
-                                placeholderText: appController.busy && appController.devices.length === 0 ? "正在刷新设备…" : "请选择设备"
+                                placeholderText: appController.busy && appController.devices.length === 0 ? qsTr("正在刷新设备…") : qsTr("请选择设备")
                                 onActivated: function(index) { appController.selectDevice(index) }
                                 contentItem: RowLayout {
                                     spacing: 6
@@ -222,19 +233,19 @@ ApplicationWindow {
                                     }
                                     background: Rectangle { radius: 6; color: parent.highlighted ? Theme.hover : Theme.control }
                                     ToolTip.visible: hovered
-                                    ToolTip.text: modelData.name + "\n" + (modelData.connection_description || "连接方式未确认")
+                                    ToolTip.text: modelData.name + "\n" + (modelData.connection_description || qsTr("连接方式未确认"))
                                     ToolTip.delay: 450
                                 }
-                                toolTipText: selectedDeviceInfo ? selectedDeviceInfo.name + "\n" + (selectedDeviceInfo.connection_description || "连接方式未确认") : "请选择要采集的设备"
+                                toolTipText: selectedDeviceInfo ? selectedDeviceInfo.name + "\n" + (selectedDeviceInfo.connection_description || qsTr("连接方式未确认")) : qsTr("请选择要采集的设备")
                             }
                             ToolButton {
                                 id: refreshDeviceButton
-                                width: 34; height: 34; enabled: !appController.collecting && !appController.busy
+                                width: 34; height: 34; enabled: !appController.collecting && !appController.busy && !appController.weakNetwork.busy
                                 icon.source: "../assets/perfzy/icon/refresh.svg"
                                 icon.width: 16; icon.height: 16; icon.color: Theme.muted; display: AbstractButton.IconOnly
                                 onClicked: appController.refreshDevices()
                                 background: Rectangle { color: refreshDeviceButton.hovered ? Theme.hover : Theme.control; border.color: Theme.border; radius: 8 }
-                                ControlHint { targetControl: refreshDeviceButton; text: appController.collecting ? "采集中设备已锁定，请停止采集后刷新。" : appController.busyReason || "刷新设备列表" }
+                                ControlHint { targetControl: refreshDeviceButton; text: appController.collecting ? qsTr("采集中设备已锁定，请停止采集后刷新。") : appController.busyReason || qsTr("刷新设备列表") }
                             }
                         }
                         Row {
@@ -244,40 +255,40 @@ ApplicationWindow {
                                 objectName: "applicationSelector"
                                 width: 190; height: 34
                                 visible: true
-                                enabled: deviceBox.currentIndex >= 0 && !appController.collecting && !appController.busy
-                                disabledReason: appController.collecting ? "采集中应用已锁定，请停止采集后再切换。" : appController.busyReason || "请先选择设备，再选择目标应用。"
+                                enabled: deviceBox.currentIndex >= 0 && !appController.collecting && !appController.busy && !appController.weakNetwork.busy
+                                disabledReason: appController.collecting ? qsTr("采集中应用已锁定，请停止采集后再切换。") : appController.busyReason || qsTr("请先选择设备，再选择目标应用。")
                                 toolTipText: currentIndex >= 0 && currentIndex < appController.targets.length
-                                    ? appController.targets[currentIndex].name : "选择要采集性能数据的应用"
+                                    ? appController.targets[currentIndex].name : qsTr("选择要采集性能数据的应用")
                                 model: appController.targets; textRole: "name"
                                 currentIndex: appController.selectedTargetIndex
                                 placeholderText: deviceBox.currentIndex < 0
-                                                 ? "请先选择设备"
+                                                 ? qsTr("请先选择设备")
                                                  : (appController.busy
-                                                    ? "正在获取应用列表…"
+                                                    ? qsTr("正在获取应用列表…")
                                                     : (appController.targets.length > 0
-                                                       ? "请选择要采集的应用"
-                                                       : "未发现可采集的应用"))
+                                                       ? qsTr("请选择要采集的应用")
+                                                       : qsTr("未发现可采集的应用")))
                                 onActivated: function(index) { appController.selectTarget(index) }
                             }
                             ToolButton {
                                 id: refreshApplicationButton
                                 width: 34; height: 34
-                                enabled: deviceBox.currentIndex >= 0 && !appController.collecting && !appController.busy
+                                enabled: deviceBox.currentIndex >= 0 && !appController.collecting && !appController.busy && !appController.weakNetwork.busy
                                 icon.source: "../assets/perfzy/icon/refresh.svg"
                                 icon.width: 16; icon.height: 16; icon.color: Theme.muted; display: AbstractButton.IconOnly
                                 onClicked: appController.refreshTargets()
                                 background: Rectangle { color: refreshApplicationButton.hovered ? Theme.hover : Theme.control; border.color: Theme.border; radius: 8 }
-                                ControlHint { targetControl: refreshApplicationButton; text: appController.collecting ? "采集中应用已锁定，请停止采集后刷新。" : appController.busyReason || (deviceBox.currentIndex < 0 ? "请先选择设备。" : "刷新应用列表") }
+                                ControlHint { targetControl: refreshApplicationButton; text: appController.collecting ? qsTr("采集中应用已锁定，请停止采集后刷新。") : appController.busyReason || (deviceBox.currentIndex < 0 ? qsTr("请先选择设备。") : qsTr("刷新应用列表")) }
                             }
                         }
                         CaptureButton {
                             objectName: "selectWindowButton"
                             Layout.fillWidth: true; Layout.preferredHeight: 34
-                            visible: appController.windowTargetsAvailable
-                            text: "选择采集 / 截图窗口"
+                            visible: root.profilingMode === 0 && appController.windowTargetsAvailable
+                            text: qsTr("选择采集 / 截图窗口")
                             onClicked: windowTargetPanel.open()
                             ToolTip.visible: hovered
-                            ToolTip.text: "按窗口精确选择 PID，或单独指定截图窗口"
+                            ToolTip.text: qsTr("按窗口精确选择 PID，或单独指定截图窗口")
                         }
                     }
                 }
@@ -289,7 +300,7 @@ ApplicationWindow {
                     color: Theme.sidebar
                     ColumnLayout {
                         anchors.fill: parent; spacing: 0
-                        SidebarSectionHeading { objectName: "deviceInformationHeading"; Layout.leftMargin: 14; Layout.topMargin: 10; Layout.bottomMargin: 8; text: "设备信息" }
+                        SidebarSectionHeading { objectName: "deviceInformationHeading"; Layout.leftMargin: 14; Layout.topMargin: 10; Layout.bottomMargin: 8; text: qsTr("设备信息") }
                             ScrollView {
                                 id: devicePanel; objectName: "devicePanel"
                                 Layout.fillWidth: true; Layout.fillHeight: true
@@ -303,6 +314,7 @@ ApplicationWindow {
                                         device: deviceBox.currentIndex >= 0 ? appController.devices[deviceBox.currentIndex] : ({})
                                     }
                                     TestNotesPanel {
+                                        visible: root.profilingMode === 0
                                         Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 14
                                         Layout.bottomMargin: 14
                                     }
@@ -357,36 +369,36 @@ ApplicationWindow {
                         anchors.fill: parent; anchors.margins: 10; spacing: 6
                         CaptureButton {
                             objectName: "markSceneButton"
-                            Layout.preferredWidth: 72; Layout.preferredHeight: 34
+                            Layout.preferredWidth: Theme.english ? 84 : 72; Layout.preferredHeight: 34
                             leftPadding: 8; rightPadding: 8
-                            text: appController.markingScene ? "结束标记" : "开始标记"
+                            text: appController.markingScene ? qsTr("结束标记") : qsTr("开始标记")
                             enabled: appController.collecting && !appController.paused
-                            disabledReason: appController.paused ? "采集已暂停，请继续采集后再添加场景标记。" : "开始采集后可标记场景的开始和结束。"
+                            disabledReason: appController.paused ? qsTr("采集已暂停，请继续采集后再添加场景标记。") : qsTr("开始采集后可标记场景的开始和结束。")
                             onClicked: sceneMarks.mark()
                             toolTipText: appController.markingScene
-                                ? "正在标记：" + appController.markingSceneName + "；点击结束后可修改名称和范围"
-                                : "Ctrl+Alt+M：开始 / 结束场景标记"
+                                ? qsTr("正在标记：") + appController.markingSceneName + qsTr("；点击结束后可修改名称和范围")
+                                : qsTr("Ctrl+Alt+M：开始 / 结束场景标记")
                         }
                         CaptureComboBox {
                             id: sceneBox; objectName: "sceneSelector"
                             Layout.preferredWidth: 120; Layout.preferredHeight: 34
                             enabled: appController.scenes.length > 0
-                            disabledReason: "完成场景标记后，可在这里选择要查看的场景。"
-                            model: appController.scenes; textRole: "title"; placeholderText: "尚未添加场景"
+                            disabledReason: qsTr("完成场景标记后，可在这里选择要查看的场景。")
+                            model: appController.scenes; textRole: "title"; placeholderText: qsTr("尚未添加场景")
                             displayText: currentIndex >= 0 && currentIndex < appController.scenes.length
                                 ? appController.scenes[currentIndex].name || appController.scenes[currentIndex].title : ""
                             popupWidth: 280
                             toolTipText: currentIndex >= 0 && currentIndex < appController.scenes.length
-                                ? appController.scenes[currentIndex].title : "选择已标记的场景"
+                                ? appController.scenes[currentIndex].title : qsTr("选择已标记的场景")
                             onActivated: function(index) { appController.selectScene(index) }
                         }
                         CaptureButton {
                             objectName: "editSceneButton"
                             Layout.preferredWidth: 44; Layout.preferredHeight: 34
                             leftPadding: 8; rightPadding: 8
-                            text: "修改"; enabled: sceneBox.currentIndex >= 0
-                            toolTipText: "修改所选场景的名称与时间范围"
-                            disabledReason: "请先采集或打开包含场景标记的记录，并选择一个场景。"
+                            text: qsTr("修改"); enabled: sceneBox.currentIndex >= 0
+                            toolTipText: qsTr("修改所选场景的名称与时间范围")
+                            disabledReason: qsTr("请先采集或打开包含场景标记的记录，并选择一个场景。")
                             onClicked: {
                                 var scene = appController.scenes[sceneBox.currentIndex]
                                 root.editingSceneIndex = sceneBox.currentIndex
@@ -402,19 +414,19 @@ ApplicationWindow {
                             objectName: "clearTimeLockButton"
                             Layout.preferredWidth: 72; Layout.preferredHeight: 34
                             leftPadding: 8; rightPadding: 8
-                            text: "取消锁定"; enabled: appController.hasTimeLock
-                            toolTipText: "已锁定 " + appController.lockedTime.toFixed(2) + " s；点击取消"
-                            disabledReason: "当前未锁定时间；点击曲线可以锁定一个时刻。"
+                            text: qsTr("取消锁定"); enabled: appController.hasTimeLock
+                            toolTipText: qsTr("已锁定 ") + appController.lockedTime.toFixed(2) + qsTr(" s；点击取消")
+                            disabledReason: qsTr("当前未锁定时间；点击曲线可以锁定一个时刻。")
                             onClicked: appController.clearTimeLock()
                         }
                         CaptureButton {
                             objectName: "clearSelectionButton"
-                            Layout.preferredWidth: 72; Layout.preferredHeight: 34
+                            Layout.preferredWidth: Theme.english ? 89 : 72; Layout.preferredHeight: 34
                             leftPadding: 8; rightPadding: 8
-                            text: "取消框选"; enabled: appController.hasSelection
-                            toolTipText: "框选 " + (appController.selectionStartRatio * appController.duration).toFixed(2)
-                                + "–" + (appController.selectionEndRatio * appController.duration).toFixed(2) + " s；点击取消"
-                            disabledReason: "当前没有框选区间；可在曲线上拖动选择时间范围。"
+                            text: qsTr("取消框选"); enabled: appController.hasSelection
+                            toolTipText: qsTr("框选 ") + (appController.selectionStartRatio * appController.duration).toFixed(2)
+                                + "–" + (appController.selectionEndRatio * appController.duration).toFixed(2) + qsTr(" s；点击取消")
+                            disabledReason: qsTr("当前没有框选区间；可在曲线上拖动选择时间范围。")
                             onClicked: appController.clearSelection()
                         }
                         Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
@@ -428,21 +440,21 @@ ApplicationWindow {
                         }
                         CaptureButton {
                             objectName: "generateReportButton"
-                            Layout.preferredWidth: 76; Layout.preferredHeight: 34
+                            Layout.preferredWidth: Theme.english ? 110 : 76; Layout.preferredHeight: 34
                             leftPadding: 8; rightPadding: 8
-                            text: appController.reportGenerating ? "生成中…" : "生成报告"
+                            text: appController.reportGenerating ? qsTr("生成中…") : qsTr("生成报告")
                             enabled: appController.canGenerateReport
                             onClicked: appController.generateLocalReport()
-                            toolTipText: "生成并打开本地曲线报告"
-                            disabledReason: appController.collecting ? "停止采集并保存后才可生成报告。" : appController.busyReason || "请先完成一次采集并保存，或打开一条历史记录。"
+                            toolTipText: qsTr("生成并打开本地曲线报告")
+                            disabledReason: appController.collecting ? qsTr("停止采集并保存后才可生成报告。") : appController.busyReason || qsTr("请先完成一次采集并保存，或打开一条历史记录。")
                         }
                         CaptureButton {
                             objectName: "captureStartButton"
-                            Layout.preferredWidth: 64; Layout.preferredHeight: 34
+                            Layout.preferredWidth: Theme.english ? 86 : 64; Layout.preferredHeight: 34
                             leftPadding: 8; rightPadding: 8; tone: "primary"
-                            text: appController.collectionStarting ? "连接中…" : (!appController.collecting ? "开始" : (appController.paused ? "继续" : "暂停"))
+                            text: appController.collectionStarting ? qsTr("连接中…") : (!appController.collecting ? qsTr("开始") : (appController.paused ? qsTr("继续") : qsTr("暂停")))
                             enabled: !appController.busy || appController.collecting
-                            toolTipText: appController.collecting ? (appController.paused ? "继续当前采集" : "暂停当前采集") : "开始采集所选设备和应用"
+                            toolTipText: appController.collecting ? (appController.paused ? qsTr("继续当前采集") : qsTr("暂停当前采集")) : qsTr("开始采集所选设备和应用")
                             disabledReason: appController.busyReason
                             onClicked: appController.startOrPauseCollection()
                         }
@@ -450,9 +462,9 @@ ApplicationWindow {
                             objectName: "captureStopButton"
                             Layout.preferredWidth: 52; Layout.preferredHeight: 34
                             leftPadding: 8; rightPadding: 8; tone: "danger"
-                            text: "停止"; enabled: appController.collecting
-                            toolTipText: "停止采集并保存本次数据"
-                            disabledReason: appController.collectionStarting ? "采集器正在连接，请等待连接完成。" : "当前没有进行中的采集，请先点击“开始”。"
+                            text: qsTr("停止"); enabled: appController.collecting
+                            toolTipText: qsTr("停止采集并保存本次数据")
+                            disabledReason: appController.collectionStarting ? qsTr("采集器正在连接，请等待连接完成。") : qsTr("当前没有进行中的采集，请先点击“开始”。")
                             onClicked: sceneMarks.requestStop(false)
                         }
                     }
@@ -474,7 +486,7 @@ ApplicationWindow {
                             color: splitHandle.active ? Theme.blue : Theme.border
                         }
                         ToolTip.visible: SplitHandle.hovered && !SplitHandle.pressed
-                        ToolTip.text: "上下拖动调整日志高度"
+                        ToolTip.text: qsTr("上下拖动调整日志高度")
                         ToolTip.delay: 450
                     }
                 ScrollView {
@@ -558,7 +570,7 @@ ApplicationWindow {
 
             RecordViewerPage {
                 id: recordViewer; anchors.fill: parent; visible: root.profilingMode === 3; z: 50
-                returnPageLabel: root.recordReturnPage === 4 ? "HTML 报告" : "采集记录"
+                returnPageLabel: root.recordReturnPage === 4 ? qsTr("HTML 报告") : qsTr("采集记录")
                 onBackRequested: { recordViewerController.closeSessionView(); root.profilingMode = root.recordReturnPage }
                 onRecordsRequested: root.openHistoryPage()
             }
@@ -568,6 +580,18 @@ ApplicationWindow {
                 visible: root.profilingMode === 4
                 z: 50
                 onSessionsRequested: root.openHistoryPage()
+            }
+
+            DeepAnalysisPage {
+                anchors.fill: parent
+                visible: root.profilingMode === 5
+                z: 50
+            }
+
+            WeakNetworkPage {
+                anchors.fill: parent
+                visible: root.profilingMode === 6
+                z: 50
             }
 
             SessionHistoryPanel {
@@ -648,28 +672,28 @@ ApplicationWindow {
         id: stopNamingDialog
         objectName: "stopNamingDialog"
         modal: true; anchors.centerIn: parent; width: 490; height: 280
-        title: "保存本次采集"; standardButtons: Dialog.NoButton
+        title: qsTr("保存本次采集"); standardButtons: Dialog.NoButton
         closePolicy: Popup.CloseOnEscape
         onOpened: { stoppedSessionNameField.forceActiveFocus(); stoppedSessionNameField.selectAll() }
         
         
         contentItem: ColumnLayout {
             spacing: 10
-            Text { Layout.fillWidth: true; text: "该名称会显示在采集记录中，并作为生成报告的文件名和报告标题。"; color: Theme.color("#9da9c5"); font.pixelSize: 12; wrapMode: Text.WordWrap }
-            Text { text: "采集名称"; color: Theme.color("#c8d1e5"); font.pixelSize: 12 }
+            Text { Layout.fillWidth: true; text: qsTr("该名称会显示在采集记录中，并作为生成报告的文件名和报告标题。"); color: Theme.color("#9da9c5"); font.pixelSize: 12; wrapMode: Text.WordWrap }
+            Text { text: qsTr("采集名称"); color: Theme.color("#c8d1e5"); font.pixelSize: 12 }
             CaptureTextField {
                 id: stoppedSessionNameField; Layout.fillWidth: true; Layout.preferredHeight: 34
                 horizontalAlignment: Text.AlignLeft; maximumLength: 80
-                placeholderText: "例如：8月24日城市场景回归"
+                placeholderText: qsTr("例如：8月24日城市场景回归")
                 onAccepted: saveStoppedSessionNameButton.clicked()
             }
             Item { Layout.fillHeight: true }
             RowLayout {
                 Layout.fillWidth: true; spacing: 8
-                CaptureButton { Layout.preferredWidth: 72; text: "稍后修改"; onClicked: stopNamingDialog.close() }
+                CaptureButton { Layout.preferredWidth: 72; text: qsTr("稍后修改"); onClicked: stopNamingDialog.close() }
                 Item { Layout.fillWidth: true }
                 CaptureButton {
-                    id: saveStoppedSessionNameButton; Layout.preferredWidth: 82; text: "保存名称"
+                    id: saveStoppedSessionNameButton; Layout.preferredWidth: 82; text: qsTr("保存名称")
                     onClicked: {
                         if (appController.renameSession(root.stoppedSessionId, stoppedSessionNameField.text))
                             stopNamingDialog.close()
@@ -677,9 +701,9 @@ ApplicationWindow {
                 }
                 CaptureButton { tone: "primary";
                     Layout.preferredWidth: 132
-                    text: appController.reportGenerating ? "生成中…" : "保存并生成报告"
+                    text: appController.reportGenerating ? qsTr("生成中…") : qsTr("保存并生成报告")
                     enabled: !appController.reportGenerating
-                    disabledReason: "正在生成报告，请等待生成完成。"
+                    disabledReason: qsTr("正在生成报告，请等待生成完成。")
                     accentColor: Theme.primaryFill
                     onClicked: {
                         if (appController.renameSessionAndGenerateReport(root.stoppedSessionId, stoppedSessionNameField.text))
@@ -694,7 +718,7 @@ ApplicationWindow {
         id: exitConfirmDialog
         objectName: "exitConfirmDialog"
         modal: true; anchors.centerIn: parent; width: 440; height: appController.collecting ? 330 : 180
-        title: "确认退出"; standardButtons: Dialog.NoButton
+        title: qsTr("确认退出"); standardButtons: Dialog.NoButton
         
         
         contentItem: ColumnLayout {
@@ -702,8 +726,8 @@ ApplicationWindow {
             Text {
                 Layout.fillWidth: true
                 text: appController.collecting
-                      ? "当前正在采集数据，退出前是否保存本次采集会话？"
-                      : "确定要退出 PerfZY 吗？"
+                      ? qsTr("当前正在采集数据，退出前是否保存本次采集会话？")
+                      : qsTr("确定要退出 PerfZY 吗？")
                 color: Theme.color("#aeb8d0"); font.pixelSize: 12; wrapMode: Text.WordWrap
             }
             Rectangle {
@@ -712,21 +736,21 @@ ApplicationWindow {
                 color: Theme.color("#191e2f"); border.color: Theme.color("#3a4258"); radius: 3
                 GridLayout {
                     anchors.fill: parent; anchors.margins: 10; columns: 2; rowSpacing: 2
-                    Text { text: "设备"; color: Theme.color("#77839e"); font.pixelSize: 11 }
+                    Text { text: qsTr("设备"); color: Theme.color("#77839e"); font.pixelSize: 11 }
                     Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: deviceBox.currentIndex >= 0 ? appController.devices[deviceBox.currentIndex].name : "—"; color: Theme.color("#e8edfb"); font.pixelSize: 11; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    Text { text: "应用"; color: Theme.color("#77839e"); font.pixelSize: 11 }
+                    Text { text: qsTr("应用"); color: Theme.color("#77839e"); font.pixelSize: 11 }
                     Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: applicationBox.currentIndex >= 0 ? appController.targets[applicationBox.currentIndex].name : "—"; color: Theme.color("#e8edfb"); font.pixelSize: 11; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    Text { text: "已采集时长"; color: Theme.color("#77839e"); font.pixelSize: 11 }
+                    Text { text: qsTr("已采集时长"); color: Theme.color("#77839e"); font.pixelSize: 11 }
                     Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: root.formatDuration(appController.duration); color: Theme.color("#e8edfb"); font.pixelSize: 11; font.weight: Font.DemiBold }
-                    Text { text: "截图数量"; color: Theme.color("#77839e"); font.pixelSize: 11 }
-                    Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: appController.screenshots.length + " 张"; color: Theme.color("#e8edfb"); font.pixelSize: 11; font.weight: Font.DemiBold }
+                    Text { text: qsTr("截图数量"); color: Theme.color("#77839e"); font.pixelSize: 11 }
+                    Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: appController.screenshots.length + qsTr(" 张"); color: Theme.color("#e8edfb"); font.pixelSize: 11; font.weight: Font.DemiBold }
                 }
             }
             Item { Layout.fillHeight: true }
             RowLayout {
                 Layout.alignment: Qt.AlignRight; spacing: 8
                 CaptureButton {
-                    visible: appController.collecting; Layout.preferredWidth: 94; tone: "danger"; text: "不保存退出"
+                    visible: appController.collecting; Layout.preferredWidth: 94; tone: "danger"; text: qsTr("不保存退出")
                     onClicked: {
                         exitConfirmDialog.close()
                         appController.discardCollection()
@@ -734,10 +758,10 @@ ApplicationWindow {
                         root.close()
                     }
                 }
-                CaptureButton { Layout.preferredWidth: 72; text: "取消"; onClicked: exitConfirmDialog.close() }
+                CaptureButton { Layout.preferredWidth: 72; text: qsTr("取消"); onClicked: exitConfirmDialog.close() }
                 CaptureButton { tone: "primary";
                     Layout.preferredWidth: 88
-                    text: appController.collecting ? "保存退出" : "确认退出"; accentColor: Theme.primaryFill
+                    text: appController.collecting ? qsTr("保存退出") : qsTr("确认退出"); accentColor: Theme.primaryFill
                     onClicked: {
                         exitConfirmDialog.close()
                         if (appController.collecting) {
@@ -754,11 +778,11 @@ ApplicationWindow {
 
     AppDialog {
         id: notificationDialog; objectName: "notificationDialog"
-        property string noticeTitle: "提示"
+        property string noticeTitle: qsTr("提示")
         property string noticeMessage: ""
         property string noticeLevel: "error"
         modal: true; anchors.centerIn: parent; width: 480; height: Math.min(root.height - 80,Math.max(180,noticeText.contentHeight+138))
-        title: noticeTitle; standardButtons: Dialog.NoButton
+        title: Theme.displayText(noticeTitle); standardButtons: Dialog.NoButton
         
         
         contentItem: ColumnLayout {
@@ -772,7 +796,7 @@ ApplicationWindow {
                 TextArea {
                     id: noticeText; objectName: "notificationMessage"
                     width: noticeScroll.availableWidth
-                    text: notificationDialog.noticeMessage; textFormat: TextEdit.PlainText
+                    text: Theme.displayText(notificationDialog.noticeMessage); textFormat: TextEdit.PlainText
                     readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere
                     color: Theme.muted; font.pixelSize: 12; padding: 0
                     selectionColor: Theme.primaryFill; selectedTextColor: "white"
@@ -782,7 +806,7 @@ ApplicationWindow {
             CaptureButton {
                 objectName: "notificationConfirmButton"
                 Layout.alignment: Qt.AlignRight; Layout.preferredWidth: 80; Layout.preferredHeight: 34
-                text: "知道了"; tone: "primary"; onClicked: notificationDialog.close()
+                text: qsTr("知道了"); tone: "primary"; onClicked: notificationDialog.close()
             }
         }
     }
@@ -791,20 +815,20 @@ ApplicationWindow {
         id: sceneDialog; objectName: "sceneDialog"; modal: true; anchors.centerIn: parent; width: 440; height: 350
         property string validationError: ""
         onOpened: validationError = ""
-        title: root.editingSceneIndex < 0 ? "添加场景时间段" : "编辑场景时间段"
+        title: root.editingSceneIndex < 0 ? qsTr("添加场景时间段") : qsTr("编辑场景时间段")
         standardButtons: Dialog.NoButton
         
         
         contentItem: ColumnLayout {
             spacing: 10
-            RowLayout { Text { text: "场景名称"; color: Theme.color("#bcc6e2"); Layout.preferredWidth: 70 } CaptureTextField { id: sceneName; Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft } }
-            RowLayout { Text { text: "开始时间"; color: Theme.color("#bcc6e2"); Layout.preferredWidth: 70 } CaptureTextField { id: sceneStart; Layout.fillWidth: true } Text { text: "秒"; color: Theme.color("#8892ad") } }
-            RowLayout { Text { text: "结束时间"; color: Theme.color("#bcc6e2"); Layout.preferredWidth: 70 } CaptureTextField { id: sceneEnd; Layout.fillWidth: true } Text { text: "秒"; color: Theme.color("#8892ad") } }
+            RowLayout { Text { text: qsTr("场景名称"); color: Theme.color("#bcc6e2"); Layout.preferredWidth: 70 } CaptureTextField { id: sceneName; Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft } }
+            RowLayout { Text { text: qsTr("开始时间"); color: Theme.color("#bcc6e2"); Layout.preferredWidth: 70 } CaptureTextField { id: sceneStart; Layout.fillWidth: true } Text { text: qsTr("秒"); color: Theme.color("#8892ad") } }
+            RowLayout { Text { text: qsTr("结束时间"); color: Theme.color("#bcc6e2"); Layout.preferredWidth: 70 } CaptureTextField { id: sceneEnd; Layout.fillWidth: true } Text { text: qsTr("秒"); color: Theme.color("#8892ad") } }
             RowLayout {
-                Text { text: "标记颜色"; color: Theme.color("#bcc6e2"); Layout.preferredWidth: 70 }
+                Text { text: qsTr("标记颜色"); color: Theme.color("#bcc6e2"); Layout.preferredWidth: 70 }
                 OriginalComboBox {
                     id: sceneColor; Layout.fillWidth: true
-                    model: ["蓝色", "紫色", "青色", "橙色", "红色"]
+                    model: [qsTr("蓝色"), qsTr("紫色"), qsTr("青色"), qsTr("橙色"), qsTr("红色")]
                     currentIndex: 0
                 }
                 Rectangle {
@@ -817,13 +841,13 @@ ApplicationWindow {
             Item { Layout.fillHeight: true }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
-                CaptureButton { Layout.preferredWidth: 72; text: "取消"; onClicked: sceneDialog.close() }
+                CaptureButton { Layout.preferredWidth: 72; text: qsTr("取消"); onClicked: sceneDialog.close() }
                 CaptureButton {
-                    Layout.preferredWidth: 72; text: "保存"
+                    Layout.preferredWidth: 72; text: qsTr("保存")
                     onClicked: {
                         var start = Number(sceneStart.text), end = Number(sceneEnd.text)
                         if (sceneStart.text.trim() === "" || sceneEnd.text.trim() === "" || !isFinite(start) || !isFinite(end) || start < 0 || end <= start || end > appController.duration + 0.01) {
-                            sceneDialog.validationError = "请输入有效秒数：0 ≤ 开始 < 结束 ≤ 采集时长（" + appController.duration.toFixed(2) + " 秒）。"
+                            sceneDialog.validationError = qsTr("请输入有效秒数：0 ≤ 开始 < 结束 ≤ 采集时长（") + appController.duration.toFixed(2) + qsTr(" 秒）。")
                         } else {
                             if (root.editingSceneIndex < 0) appController.addScene(sceneName.text, start, end)
                             else appController.updateSceneDetails(root.editingSceneIndex, sceneName.text, start, end,

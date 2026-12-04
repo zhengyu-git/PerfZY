@@ -12,6 +12,7 @@ logs/
 portable-dist/
 debug-dist/
 *.spec
+!tools/windows-release/PerfZY.spec
 build/
 dist/
 *.egg-info/

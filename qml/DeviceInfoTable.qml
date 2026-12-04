@@ -45,8 +45,8 @@ Column {
                 spacing: 10
                 Text {
                     objectName: "deviceInfoKey:" + row.modelData[0]
-                    Layout.preferredWidth: 72; Layout.alignment: Qt.AlignTop
-                    text: row.modelData[0]; color: Theme.muted; font.pixelSize: 11
+                    Layout.preferredWidth: Theme.english ? 100 : 72; Layout.alignment: Qt.AlignTop
+                    text: Theme.displayText(row.modelData[0]); color: Theme.muted; font.pixelSize: 11
                     lineHeight: 18; lineHeightMode: Text.FixedHeight
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -59,7 +59,7 @@ Column {
                         objectName: "deviceInfoValue:" + row.modelData[0]
                         Layout.fillWidth: true; Layout.minimumWidth: 0
                         Layout.minimumHeight: 18; Layout.maximumHeight: 18
-                        fullText: row.parts.primary
+                        fullText: row.modelData[0] === "设备类型" ? Theme.displayText(row.parts.primary) : row.parts.primary
                         color: Theme.text; font.pixelSize: 12
                     }
                     ElidedLabel {

@@ -17,6 +17,9 @@ if vendor.exists():
 
 
 def main() -> int:
+    if "--weak-network-worker" in sys.argv:
+        from perfzy.network.worker import main as weak_network_main
+        return weak_network_main([item for item in sys.argv[1:] if item != "--weak-network-worker"])
     if sys.argv[1:] == ["--capture-window-worker"]:
         # Frozen builds reuse their own executable as a bounded screenshot
         # helper. Dispatch before elevation or any Qt initialization.
@@ -55,7 +58,9 @@ def main() -> int:
     from PySide6.QtQuickControls2 import QQuickStyle
 
     from perfzy.application.appearance import Appearance
+    from perfzy.application.interface_language import InterfaceLanguage
     from perfzy.application.window_frame import apply_window_corners
+    from perfzy.application.ai_analysis import AIAnalysisBridge
     from perfzy.application.controller import AppController
     from perfzy.application.session_viewer import SessionViewerController
     from perfzy.application.record_upload import RecordUploadBridge
@@ -93,11 +98,14 @@ def main() -> int:
     controller = AppController()
     record_viewer = SessionViewerController(controller)
     appearance = Appearance(WORK_ROOT / "data" / "preferences.ini")
+    language = InterfaceLanguage(engine, WORK_ROOT / "data" / "preferences.ini")
     if "--light-preview" in sys.argv:
         appearance.set_preview_mode("light")
     elif "--dark-preview" in sys.argv:
         appearance.set_preview_mode("dark")
     record_upload = RecordUploadBridge(controller, WORK_ROOT)
+    ai_bridge = AIAnalysisBridge(controller, WORK_ROOT)
+    app.aboutToQuit.connect(ai_bridge.shutdown)
     app.aboutToQuit.connect(controller.shutdown)
     app.aboutToQuit.connect(record_viewer.shutdown)
     app.aboutToQuit.connect(record_upload.shutdown)
@@ -105,8 +113,11 @@ def main() -> int:
     if requested_previews:
         apply_previews(controller, requested_previews, ROOT)
     engine.rootContext().setContextProperty("appController", controller)
+    engine.rootContext().setContextProperty("aiBridge", ai_bridge)
+    engine.rootContext().setContextProperty("aiPreview", "--ai-preview" in sys.argv)
     engine.rootContext().setContextProperty("recordViewerController", record_viewer)
     engine.rootContext().setContextProperty("uiAppearance", appearance)
+    engine.rootContext().setContextProperty("uiLanguage", language)
     engine.rootContext().setContextProperty("logsPreview", "--logs-preview" in sys.argv)
     engine.rootContext().setContextProperty("recordUploadBridge", record_upload)
     engine.rootContext().setContextProperty("settingsPreview", "--settings-preview" in sys.argv)

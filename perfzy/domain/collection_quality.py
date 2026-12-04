@@ -3,7 +3,8 @@
 
 def collection_quality_notes(details):
     notes = []
-    if details.get('collection_revision') == 2:
+    revision = details.get('collection_revision')
+    if isinstance(revision, int) and revision >= 2:
         render = details.get('render_stream') or {}
         scope = details.get('process_scope') or {}
         tree = scope.get('resource_scope') == 'tree'

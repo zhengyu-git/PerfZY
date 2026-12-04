@@ -37,6 +37,10 @@ def sampling_plan(metrics, interval_ms=1000):
         process.update({"ctxSwitch", "intWakeups"})
     if enabled & {"network_send", "network_recv"}:
         system.update({"netBytesOut", "netBytesIn"})
+    if cpu and not process:
+        # Identity fields alone do not give a recurring target snapshot on
+        # some devices. CPU is already enabled for TotalCPU or per-core load.
+        process.add("cpuUsage")
     sysmon = bool(process or system or cpu)
     if sysmon:
         process.update({"pid", "name", "comm"})

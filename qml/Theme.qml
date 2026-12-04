@@ -4,6 +4,12 @@ import QtQuick
 QtObject {
     readonly property string mode: typeof uiAppearance !== "undefined" ? uiAppearance.mode : "dark"
     readonly property bool dark: mode === "dark"
+    readonly property bool english: typeof uiLanguage !== "undefined" && uiLanguage.language === "en"
+
+    function displayText(value) {
+        var text = value === null || value === undefined ? "" : String(value)
+        return english ? uiLanguage.displayText(text) : text
+    }
     // The dark surfaces stay distinct without a near-black collection area.
     readonly property color chrome: dark ? "#30313a" : "#e8edf3"
     readonly property color sidebar: dark ? "#2a2b32" : "#f1f4f8"

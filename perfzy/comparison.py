@@ -15,7 +15,7 @@ _WINDOWS_RESOURCES = {'app_cpu', 'app_user_cpu', 'app_kernel_cpu', 'memory',
                      'private_memory', 'virtual_memory', 'disk_read', 'disk_write',
                      'disk_read_iops', 'disk_write_iops', 'thread_count',
                      'handle_count', 'page_faults', 'app_gpu_usage', 'gpu_memory',
-                     'shared_gpu_memory'}
+                     'shared_gpu_memory', 'windows_virtual_bytes', 'windows_private_working_set'}
 
 
 def _dict(value):
@@ -182,7 +182,8 @@ import statistics
 from datetime import datetime
 from pathlib import Path
 
-from .domain.metrics import METRIC_BY_KEY
+from .domain.metrics import METRIC_BY_KEY, platform_metric_title
+from .domain.models import Platform
 from .domain.validation import metric_value_is_plausible
 
 
@@ -199,6 +200,8 @@ def comparison_model(baseline: dict, candidate: dict) -> dict:
                     f"{target.get('name') or '采集记录'} · {session.get('started_at') or '时间未记录'}")
     a, b = capture(baseline), capture(candidate)
     before_context, after_context = _context(baseline), _context(candidate)
+    before_platform = Platform(before_context['platform']) if before_context['platform'] else None
+    after_platform = Platform(after_context['platform']) if after_context['platform'] else None
     condition_issues = _capture_issues(baseline, candidate, before_context, after_context)
     for field, title in (('platform', '平台'), ('device_id', '设备'), ('target_id', '目标应用'),
                          ('os_version', '系统版本'), ('app_version', '应用版本'), ('graphics_quality', '画质')):
@@ -275,12 +278,16 @@ def comparison_model(baseline: dict, candidate: dict) -> dict:
             before_source = _saved_source(baseline, key, trust['baseline_context']['platform'])
             after_source = _saved_source(candidate, key, trust['current_context']['platform'])
             source_issues = _source_issues(before_source, after_source)
-            platforms_differ = (trust['baseline_context']['platform'] and trust['current_context']['platform']
-                                and trust['baseline_context']['platform'] != trust['current_context']['platform'])
+            platforms_differ = before_platform and after_platform and before_platform != after_platform
             if before_source['unit'].casefold() != after_source['unit'].casefold() or platforms_differ:
                 delta = percent = None
             warnings.extend(f'{key}：{issue}' for issue in source_issues)
-            rows.append(dict(key=key, title=metric.title if metric else key,
+            title = platform_metric_title(key, before_platform or after_platform)
+            if platforms_differ:
+                other_title = platform_metric_title(key, after_platform)
+                if title != other_title:
+                    title = f'{title} / {other_title}'
+            rows.append(dict(key=key, title=title,
                              unit=metric.unit if metric else '', baseline=left, candidate=right,
                              delta=delta, percent=percent,
                              baseline_source=before_source, candidate_source=after_source,

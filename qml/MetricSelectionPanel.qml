@@ -130,8 +130,8 @@ Pane {
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
-                    Text { Layout.fillWidth: true; text: "截图"; color: root.controller.screenshotEnabled ? Theme.color("#e0e8fb") : Theme.color("#747b8d"); font.pixelSize: 11; font.weight: Font.Medium }
-                    Text { Layout.fillWidth: true; text: "采集并显示时间轴截图"; color: Theme.color("#8792ac"); font.pixelSize: 8 }
+                    Text { Layout.fillWidth: true; text: qsTr("截图"); color: root.controller.screenshotEnabled ? Theme.color("#e0e8fb") : Theme.color("#747b8d"); font.pixelSize: 11; font.weight: Font.Medium }
+                    Text { Layout.fillWidth: true; text: qsTr("采集并显示时间轴截图"); color: Theme.color("#8792ac"); font.pixelSize: 8 }
                 }
                 Rectangle {
                     Layout.preferredWidth: 34; Layout.maximumWidth: 34; Layout.preferredHeight: 18; radius: 9
@@ -142,11 +142,11 @@ Pane {
             MouseArea { id: screenshotMouse; anchors.fill: parent; hoverEnabled: true; onClicked: root.controller.setScreenshotEnabled(!root.controller.screenshotEnabled) }
         }
 
-        Text { Layout.fillWidth: true; Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.bottomMargin: 6; text: "组开关控制采集和显示 · 点击名称可选单项指标"; color: Theme.color("#8f9ab4"); font.pixelSize: 10; wrapMode: Text.Wrap }
+        Text { Layout.fillWidth: true; Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.bottomMargin: 6; text: qsTr("组开关控制采集和显示 · 点击名称可选单项指标"); color: Theme.color("#8f9ab4"); font.pixelSize: 10; wrapMode: Text.Wrap }
         RowLayout {
             Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8
-            MetricCheckBox { objectName: "advancedMetricsToggle"; text: "高级明细"; palette.windowText: Theme.color("#d2daee"); checked: root.showAdvanced; onToggled: root.setTierVisible("advanced", checked) }
-            MetricCheckBox { objectName: "systemMetricsToggle"; text: "系统环境"; palette.windowText: Theme.color("#d2daee"); checked: root.showSystem; onToggled: root.setTierVisible("system", checked) }
+            MetricCheckBox { objectName: "advancedMetricsToggle"; text: qsTr("高级明细"); palette.windowText: Theme.color("#d2daee"); checked: root.showAdvanced; onToggled: root.setTierVisible("advanced", checked) }
+            MetricCheckBox { objectName: "systemMetricsToggle"; text: qsTr("系统环境"); palette.windowText: Theme.color("#d2daee"); checked: root.showSystem; onToggled: root.setTierVisible("system", checked) }
         }
 
         Label {
@@ -190,13 +190,13 @@ Pane {
                     IconGlyph { Layout.preferredWidth: 12; Layout.preferredHeight: 12; name: root.expandedChart === chartRow.modelData.key ? "chevronUp" : "chevronDown"; tint: Theme.muted }
                     ColumnLayout {
                         Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
-                        Text { Layout.fillWidth: true; text: modelData.title; color: chartRow.displayed ? Theme.color("#e0e8fb") : Theme.color("#747b8d"); font.pixelSize: 11; font.weight: Font.Medium; elide: Text.ElideRight }
+                        Text { Layout.fillWidth: true; text: Theme.displayText(modelData.title); color: chartRow.displayed ? Theme.color("#e0e8fb") : Theme.color("#747b8d"); font.pixelSize: 11; font.weight: Font.Medium; elide: Text.ElideRight }
                         Text { Layout.fillWidth: true; text: modelData.seriesNames.join(" · "); color: chartRow.displayed ? Theme.color("#aeb9d2") : Theme.color("#626a7d"); font.pixelSize: 11; font.weight: Font.Medium; elide: Text.ElideRight }
                     }
                     ToolButton {
                         id: moveUpButton
                         Layout.preferredWidth: 26; Layout.preferredHeight: 28; enabled: modelData.canMoveUp
-                        ControlHint { targetControl: moveUpButton; text: moveUpButton.enabled ? "将此图表向上移动" : "此图表已经排在最上方。" }
+                        ControlHint { targetControl: moveUpButton; text: moveUpButton.enabled ? qsTr("将此图表向上移动") : qsTr("此图表已经排在最上方。") }
                         text: "↑"; onClicked: root.moveChart(modelData.key, -1)
                         background: Rectangle { color: moveUpButton.hovered ? Theme.color("#454d62") : Theme.color("#272c3a"); border.color: Theme.color("#4d566d"); radius: 2 }
                         contentItem: Text { text: moveUpButton.text; color: moveUpButton.enabled ? Theme.color("#cbd5ee") : Theme.color("#555d70"); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
@@ -204,7 +204,7 @@ Pane {
                     ToolButton {
                         id: moveDownButton
                         Layout.preferredWidth: 26; Layout.preferredHeight: 28; enabled: modelData.canMoveDown
-                        ControlHint { targetControl: moveDownButton; text: moveDownButton.enabled ? "将此图表向下移动" : "此图表已经排在最下方。" }
+                        ControlHint { targetControl: moveDownButton; text: moveDownButton.enabled ? qsTr("将此图表向下移动") : qsTr("此图表已经排在最下方。") }
                         text: "↓"; onClicked: root.moveChart(modelData.key, 1)
                         background: Rectangle { color: moveDownButton.hovered ? Theme.color("#454d62") : Theme.color("#272c3a"); border.color: Theme.color("#4d566d"); radius: 2 }
                         contentItem: Text { text: moveDownButton.text; color: moveDownButton.enabled ? Theme.color("#cbd5ee") : Theme.color("#555d70"); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
@@ -222,7 +222,7 @@ Pane {
                     onWheel: function(wheel) { wheel.accepted = false }
                     onClicked: root.toggleExpandedChart(chartRow.modelData.key)
                     ToolTip.visible: containsMouse
-                    ToolTip.text: chartRow.modelData.title + "\n" + chartRow.modelData.seriesNames.join("\n")
+                    ToolTip.text: Theme.displayText(chartRow.modelData.title) + "\n" + chartRow.modelData.seriesNames.join("\n")
                     ToolTip.delay: 500
                 }
                 Column {
@@ -237,7 +237,7 @@ Pane {
                             width: metricDetails.width; height: 40
                             checked: modelData.enabled
                             enabled: modelData.selectable || checked
-                            text: modelData.title + " [" + modelData.unit + "]" + (modelData.status ? " · " + modelData.status : "")
+                            text: Theme.displayText(modelData.title) + " [" + modelData.unit + "]" + (modelData.status ? " · " + Theme.displayText(modelData.status) : "")
                             font.pixelSize: 10
                             palette.windowText: Theme.color("#d2daee")
                             contentItem: Text {
@@ -246,7 +246,7 @@ Pane {
                                 verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
                                 leftPadding: metricCheck.indicator.width + metricCheck.spacing
                             }
-                            ControlHint { targetControl: metricCheck; text: metricCheck.modelData.reason || (metricCheck.enabled ? "点击选择此指标" : "当前设备或采集来源不支持此指标。") }
+                            ControlHint { targetControl: metricCheck; text: metricCheck.modelData.reason || (metricCheck.enabled ? qsTr("点击选择此指标") : qsTr("当前设备或采集来源不支持此指标。")) }
                             onClicked: {
                                 // Updating selection rebuilds this delegate. Capture
                                 // values before the first call destroys its context.

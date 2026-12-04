@@ -17,16 +17,16 @@ Item {
         anchors.fill: surface; anchors.margins: 10; spacing: 8
         RowLayout {
             Layout.fillWidth: true; spacing: 8
-            Text { text: "运行日志"; color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
-            Text { text: "最近 500 条"; color: Theme.muted; font.pixelSize: 10 }
+            Text { text: qsTr("运行日志"); color: Theme.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+            Text { text: qsTr("最近 500 条"); color: Theme.muted; font.pixelSize: 10 }
             Item { Layout.fillWidth: true }
-            OriginalButton { text: "状态详情"; font.pixelSize: 11; Layout.preferredWidth: 76; Layout.preferredHeight: 28; onClicked: drawer.detailsRequested() }
+            OriginalButton { text: qsTr("状态详情"); font.pixelSize: 11; Layout.preferredWidth: 76; Layout.preferredHeight: 28; onClicked: drawer.detailsRequested() }
             OriginalButton {
                 id: copyButton
-                text: "复制日志"; font.pixelSize: 11; Layout.preferredWidth: 76; Layout.preferredHeight: 28
-                onClicked: if (appController.copyLogText(logArea.text)) text = "已复制"
+                text: qsTr("复制日志"); font.pixelSize: 11; Layout.preferredWidth: 76; Layout.preferredHeight: 28
+                onClicked: if (appController.copyLogText(logArea.text)) text = qsTr("已复制")
             }
-            NavButton { objectName: "closeLogDrawerButton"; Layout.preferredWidth: 28; Layout.maximumWidth: 28; Layout.preferredHeight: 28; glyph: "close"; tip: "收起日志"; onClicked: drawer.closeRequested() }
+            NavButton { objectName: "closeLogDrawerButton"; Layout.preferredWidth: 28; Layout.maximumWidth: 28; Layout.preferredHeight: 28; glyph: "close"; tip: qsTr("收起日志"); onClicked: drawer.closeRequested() }
         }
         ScrollView {
             id: logScroll
@@ -44,7 +44,7 @@ Item {
                 selectionColor: Theme.blue; selectedTextColor: "white"
                 background: Item {}
                 onTextChanged: {
-                    copyButton.text = "复制日志"
+                    copyButton.text = qsTr("复制日志")
                     if (drawer.visible) cursorPosition = length
                 }
             }

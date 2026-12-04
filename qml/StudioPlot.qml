@@ -18,7 +18,7 @@ ColumnLayout {
             c.reset(); c.fillStyle="#131c2c";c.fillRect(0,0,width,height)
             var xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity
             curves.forEach(s=>(s.points||[]).forEach(p=>{if(isFinite(p.x)&&isFinite(p.y)){xmin=Math.min(xmin,p.x);xmax=Math.max(xmax,p.x);ymin=Math.min(ymin,p.y);ymax=Math.max(ymax,p.y)}}))
-            if(!isFinite(ymin)){c.fillStyle="#91a3c2";c.fillText("没有实际数据，不能生成曲线",45,50);return}
+            if(!isFinite(ymin)){c.fillStyle="#91a3c2";c.fillText(qsTr("没有实际数据，不能生成曲线"),45,50);return}
             if(ymax===ymin){var padding=Math.max(1,Math.abs(ymin)*.02)/2;ymin-=padding;ymax+=padding}
             var span=Math.max(1e-9,ymax-ymin), xspan=Math.max(.001,xmax-xmin),w=Math.max(1,width-84),h=Math.max(1,height-42)
             c.strokeStyle="#4c5d79";c.beginPath();c.moveTo(62,12);c.lineTo(62,12+h);c.lineTo(62+w,12+h);c.stroke()
@@ -42,7 +42,7 @@ ColumnLayout {
         Layout.fillWidth: true; spacing: 8
         Repeater {
             model: plot.curveData.curves || []
-            Text { required property var modelData; required property int index; text: (modelData.name||modelData.id||"逐帧")+" · "+(modelData.original_count||modelData.points.length)+" 点"; textFormat: Text.PlainText; color: plot.colors[index%plot.colors.length]; font.pixelSize: 10 }
+            Text { required property var modelData; required property int index; text: (modelData.name||modelData.id||qsTr("逐帧"))+" · "+(modelData.original_count||modelData.points.length)+qsTr(" 点"); textFormat: Text.PlainText; color: plot.colors[index%plot.colors.length]; font.pixelSize: 10 }
         }
     }
 }

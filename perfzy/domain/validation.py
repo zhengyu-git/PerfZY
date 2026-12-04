@@ -9,7 +9,7 @@ MAX_FRAME_TIME_MS = 86_400_000.0
 MAX_DROPPED_FRAMES_PER_SAMPLE = 10_000.0
 
 FRAME_TIME_METRICS = frozenset({
-    "frame_time", "frame_time_p95", "frame_time_p99", "cpu_frame_busy",
+    "frame_time", "display_frame_time", "frame_time_p95", "frame_time_p99", "cpu_frame_busy",
     "cpu_frame_wait", "gpu_time", "gpu_busy", "gpu_wait", "gpu_latency",
 })
 PERCENT_METRICS = frozenset({

@@ -19,12 +19,12 @@ HoverHandler {
         parent: hint.targetControl ? hint.targetControl.parent : null
         x: hint.targetControl ? hint.targetControl.x + (hint.targetControl.width - width) / 2 : 0
         y: hint.targetControl ? hint.targetControl.y - height - 6 : 0
-        text: hint.text
+        text: Theme.displayText(hint.text)
         visible: hint.pointerInside && text.length > 0
         delay: 450; timeout: 12000; margins: 8; padding: 9
         width: Math.min(360, implicitWidth)
         contentItem: Text {
-            text: hint.text; color: Theme.text; font.pixelSize: 12
+            text: Theme.displayText(hint.text); color: Theme.text; font.pixelSize: 12
             textFormat: Text.PlainText; wrapMode: Text.WordWrap
         }
         background: Rectangle { color: Theme.sidebar; border.color: Theme.border; radius: 8 }

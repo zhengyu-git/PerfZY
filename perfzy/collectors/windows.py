@@ -27,10 +27,10 @@ from .targets import windows_targets
 from .frame_stream import RenderStreamSelector
 from .windows_frame_source import (FrameCandidate, FULL, APPLICATION, DXGI, PROFILES,
     PROBE_SECONDS, csv_frame_rows, presentmon_command, frame_event_time)
-from ..domain.jank import (FrameJankTracker, JANK_CONTRACT, JANK_METRICS,
+from ..domain.jank import (DISPLAY_FRAME_METRICS, DisplayFrameMetrics, FrameJankTracker, JANK_CONTRACT, JANK_METRICS,
     WINDOWS_PRESENTMON_FRAME_SOURCE, WINDOWS_DXGI_FRAME_SOURCE)
 from .process_resources import ProcessTreeResources, PROCESS_KEYS
-from .windows_system import WindowsSystemCounters
+from .windows_system import WindowsSystemCounters, read_cpu_clocks
 
 
 FRAME_METRICS = frozenset({
@@ -38,15 +38,16 @@ FRAME_METRICS = frozenset({
     "frame_time_p99", "jank", "big_jank", "small_jank", "jank_rate",
     "dropped_frames", "dropped_frame_rate", "cpu_frame_busy", "cpu_frame_wait",
     "gpu_time", "gpu_busy", "gpu_wait", "gpu_latency",
-}) | JANK_METRICS
+}) | JANK_METRICS | DISPLAY_FRAME_METRICS
 PRESENTMON_GPU_METRICS = frozenset({"gpu_time", "gpu_busy", "gpu_wait", "gpu_latency"})
-PRESENTMON_DISPLAY_METRICS = frozenset({"dropped_frames", "dropped_frame_rate"})
+PRESENTMON_DISPLAY_METRICS = frozenset({"dropped_frames", "dropped_frame_rate"}) | DISPLAY_FRAME_METRICS
 DXGI_PRESENT_METRICS = FRAME_METRICS - (PRESENTMON_GPU_METRICS | PRESENTMON_DISPLAY_METRICS | {'cpu_frame_busy', 'cpu_frame_wait'})
 GPU_PROCESS_METRICS = frozenset({"app_gpu_usage", "gpu_memory", "shared_gpu_memory"})
 PROCESS_CPU_METRICS = frozenset({"app_cpu", "app_user_cpu", "app_kernel_cpu"})
 PROCESS_IO_METRICS = frozenset({"disk_read", "disk_write", "disk_read_iops", "disk_write_iops"})
 SYSTEM_CPU_METRICS = frozenset({"total_cpu", "system_cpu_user", "system_cpu_kernel"})
 SYSTEM_RAM_METRICS = frozenset({"system_memory_used", "available_memory"})
+PDH_PROCESS_MEMORY_METRICS = frozenset({"windows_virtual_bytes", "windows_private_working_set"})
 PER_CORE_USAGE_PATTERN = re.compile(r"^cpu_core_(\d+)_usage$")
 FRAME_HISTORY_SECONDS = 60.0
 
@@ -333,6 +334,7 @@ class WindowsCollector(Collector):
         self._frame_pid_filter = None
         self._render_stream = RenderStreamSelector()
         self._jank_tracker = FrameJankTracker()
+        self._display_metrics = DisplayFrameMetrics()
         self._frame_capture_paused = False
         self._frame_accept_after = 0.0
         self._frame_reset_pending = False
@@ -491,6 +493,7 @@ class WindowsCollector(Collector):
         self._frame_resume_grace_at = 0.0
         self._frame_reset_pending = False
         self._jank_tracker.reset()
+        self._display_metrics.reset()
         self._jank_epoch += 1
         if (FRAME_METRICS | PRESENTMON_GPU_METRICS) & enabled_metrics and not self._presentmon_path():
             raise RuntimeError("未找到 PresentMon，无法采集所选帧指标。请安装 PresentMon CLI 或将其加入 PATH。")
@@ -866,6 +869,7 @@ class WindowsCollector(Collector):
         self._render_stream.reset()
         self._fps_stabilizer.reset()
         self._jank_tracker.reset()
+        self._display_metrics.reset()
         self._jank_epoch += 1
         self._source_transitions.append({'from': previous, 'to': candidate.profile,
             'verified_target_rows': candidate.valid_rows, 'verified_resume': verified_resume,
@@ -1196,6 +1200,11 @@ class WindowsCollector(Collector):
                         gpu_busy=(_finite_number(normalized, 'gpubusy', 'msgpubusy')
                                   if tracks_gpu and not presentation_fallback else None),
                         dropped=was_dropped if drop_known else None))
+                    if self._enabled & DISPLAY_FRAME_METRICS and tracks_display and not was_dropped:
+                        display_time = _finite_number(normalized, 'displayedtime', 'msdisplayedtime',
+                                                      'msbetweendisplaychange')
+                        if display_time is not None and 0 < display_time <= MAX_FRAME_TIME_MS:
+                            raw_frames[-1]['display_frame_ms'] = display_time
                 for key, aliases in timing_fields.items():
                     if key not in frame_timings:
                         continue
@@ -1385,8 +1394,19 @@ class WindowsCollector(Collector):
             self._last_network = current_network
             self._last_network_time = now
 
-        system_pdh = self._system_counters.sample(self._enabled, now)
+        if self._enabled & PDH_PROCESS_MEMORY_METRICS:
+            process_memory_pids = resource_pids
+            if self._resource_scope == 'tree' and (
+                self._resource_snapshot.get('resource_discovery_failed')
+                or self._resource_snapshot.get('resource_failed_pids')
+            ):
+                process_memory_pids = set()
+            system_pdh = self._system_counters.sample(self._enabled, now, process_memory_pids)
+        else:
+            system_pdh = self._system_counters.sample(self._enabled, now)
         values.update(system_pdh)
+        clocks = read_cpu_clocks(self._enabled)
+        values.update(clocks)
 
         if GPU_PROCESS_METRICS & self._enabled:
             # GPU counters follow the same chosen population, but absent PDH
@@ -1400,7 +1420,7 @@ class WindowsCollector(Collector):
         if not self._process.is_running():
             raise RuntimeError("目标游戏进程已退出，已停止 Windows 采样")
         if self._resource_scope == 'selected':
-            requested = self._enabled & PROCESS_KEYS
+            requested = self._enabled & (PROCESS_KEYS | PDH_PROCESS_MEMORY_METRICS)
             self._resource_snapshot = {
                 'resource_pids': [self._target_pid], 'resource_candidate_pids': [self._target_pid],
                 'resource_failed_pids': [], 'resource_discovery_failed': False,
@@ -1420,7 +1440,10 @@ class WindowsCollector(Collector):
         # break the baseline or leave reporting/export without the calculation.
         if self._jank_reset_pending:
             self._jank_tracker.reset()
+            self._display_metrics.reset()
             self._jank_reset_pending = False
+        display_metrics = self._display_metrics.sample(raw_frames, self._enabled, duration_key='display_frame_ms')
+        values.update(display_metrics)
         raw_frames, jank_values = self._jank_tracker.annotate(raw_frames)
         values.update({key: jank_values[key] for key in self._enabled & JANK_METRICS})
         long_frame = max(frame_times, default=0)
@@ -1431,7 +1454,10 @@ class WindowsCollector(Collector):
         if long_frame > 5000:
             raw_values['long_frame_max_ms'] = long_frame
         frame_source = 'DXGI ETW' if native_frames else 'PresentMon'
-        system_sources = {key: 'Windows PDH system counter' for key in system_pdh}
+        system_sources = {key: ('Windows PDH process counter (PID matched)' if key in PDH_PROCESS_MEMORY_METRICS
+                                else 'Windows PDH system counter') for key in system_pdh}
+        system_sources.update({key: 'Windows CallNtPowerInformation CurrentMhz' for key in clocks})
+        system_sources.update(dict.fromkeys(display_metrics, "PresentMon display timing"))
         system_sources.update({key: 'Windows system CPU times' for key in values.keys() & SYSTEM_CPU_METRICS})
         system_sources.update({key: 'Windows physical memory snapshot' for key in values.keys() & SYSTEM_RAM_METRICS})
         sample = self.audited_sample(elapsed, values, f'Windows {frame_source} / process / PDH',

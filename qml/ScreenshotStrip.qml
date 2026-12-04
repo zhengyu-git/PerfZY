@@ -22,7 +22,7 @@ Rectangle {
         Text {
             objectName: "screenshotCaptureNotice"
             anchors.left: noticeIcon.right; anchors.leftMargin: 6; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            text: pane.noticeText; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 11; elide: Text.ElideRight
+            text: Theme.displayText(pane.noticeText); color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 11; elide: Text.ElideRight
         }
     }
     Row {
@@ -31,7 +31,7 @@ Rectangle {
         spacing: 8
         visible: pane.showGap || pane.shots.length === 0
         IconGlyph { width: 18; height: 18; name: "capture"; tint: Theme.muted }
-        Text { text: pane.noticeText || "该时段暂无截图"; color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
+        Text { text: Theme.displayText(pane.noticeText) || qsTr("该时段暂无截图"); color: Theme.muted; font.family: Theme.fontFamily; font.pixelSize: 12 }
     }
 
     function positionViewAtIndex(index, mode) {

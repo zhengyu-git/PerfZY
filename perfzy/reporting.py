@@ -85,7 +85,7 @@ def _legacy_session(session: dict[str, Any]) -> tuple[dict[str, Any], dict[str, 
     rows = sorted(timeline.values(), key=lambda row: row["elapsed"])
     metric_meta = {
         key: {
-            "title": platform_metric_title(key, platform) if platform else METRIC_BY_KEY[key].title if key in METRIC_BY_KEY else key,
+            "title": platform_metric_title(key, platform),
             "unit": METRIC_BY_KEY[key].unit if key in METRIC_BY_KEY else "",
             "color": METRIC_BY_KEY[key].color if key in METRIC_BY_KEY else "#5576f7",
         }
@@ -271,6 +271,7 @@ def _report_payload(session: dict[str, Any], screenshot_mode: str = "compressed"
                                'integrity': integrity,
                                'render_stream': collector_details.get('render_stream') or {},
                                'process_scope': collector_details.get('process_scope') or {}},
+        "weak_network": telemetry.get("weak_network") or {},
         "end_reason": end_reason if isinstance(end_reason, str) else "",
         "missing_metrics": requests["missing"],
         "metric_requests": requests,
@@ -305,7 +306,9 @@ def _render_v10_payload(destination: Path, payload: dict[str, Any], *, theme: st
             ('__PERFZY_REPORT_THEME_STYLE__', 'report_theme.css'),
             ('__PERFZY_REPORT_THEME_SCRIPT__', 'report_theme.js'),
             ('__PERFZY_WORKBENCH_STYLE__', 'report_workbench.css'),
-            ('__PERFZY_WORKBENCH_SCRIPT__', 'report_workbench.js')):
+            ('__PERFZY_WORKBENCH_SCRIPT__', 'report_workbench.js'),
+            ('__PERFZY_REPORT_AI_STYLE__', 'report_ai.css'),
+            ('__PERFZY_REPORT_AI_SCRIPT__', 'report_ai.js')):
         if placeholder in template:
             asset = RESOURCE_ROOT / 'assets' / asset_name
             template = template.replace(placeholder, asset.read_text(encoding='utf-8'))
@@ -413,6 +416,8 @@ def _generate_compact_report(session_path: Path, destination_dir: Path, file_ste
         raise ValueError("采集记录格式无效：JSON 根节点必须是对象")
     raw_samples = session.get("samples")
     samples = raw_samples if isinstance(raw_samples, dict) else {}
+    platform_value = canonical_platform(session.get("device") or {})
+    platform = Platform(platform_value) if platform_value else None
     metrics: list[dict[str, Any]] = []
     for key, rows in samples.items():
         definition = METRIC_BY_KEY.get(str(key))
@@ -428,7 +433,7 @@ def _generate_compact_report(session_path: Path, destination_dir: Path, file_ste
         values = [point["y"] for point in points]
         metrics.append({
             "key": key,
-            "title": definition.title if definition else str(key),
+            "title": platform_metric_title(str(key), platform),
             "unit": definition.unit if definition else "",
             "color": definition.color if definition else "#6d8cff",
             "points": points,

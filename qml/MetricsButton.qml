@@ -4,7 +4,7 @@ import QtQuick.Controls
 Button {
     id: control
     property bool expanded: false
-    text: "性能指标"
+    text: qsTr("性能指标")
     implicitWidth: 36; implicitHeight: 36
     padding: 8
     Accessible.name: text
@@ -18,6 +18,6 @@ Button {
         antialiasing: true
     }
     ToolTip.visible: hovered
-    ToolTip.text: "性能指标 · 选择采集指标、显示图表及排序"
+    ToolTip.text: qsTr("性能指标 · 选择采集指标、显示图表及排序")
     ToolTip.delay: 450
 }

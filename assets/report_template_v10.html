@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="__PERFZY_REPORT_THEME__">
+<html lang="zh-CN" data-theme="__PERFZY_REPORT_THEME__" data-report-loading>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__PERFZY_REPORT_TITLE__</title>
+<link rel="icon" href="__PERFZY_LOGO_DATA_URI__">
 <style>
 :root{
   --nav:#141a2c;--nav2:#1d2438;
@@ -321,46 +322,105 @@ body.shot-open .selection-tools{bottom:274px;z-index:76}
 <style id="report-shared-theme">__PERFZY_REPORT_THEME_STYLE__</style>
 <script id="report-shared-appearance">__PERFZY_REPORT_THEME_SCRIPT__</script>
 <style id="report-workbench-theme">__PERFZY_WORKBENCH_STYLE__</style>
+<style id="report-startup-style">
+html[data-report-loading] body{background:var(--chrome)}
+html[data-report-loading] body>:not(#report-loading){visibility:hidden}
+#report-loading{display:none}
+html[data-report-loading] #report-loading{
+  position:fixed;inset:0;z-index:1000;display:grid;place-content:center;padding:24px;
+  background:var(--chrome);color:var(--text);font:14px var(--font);text-align:center;
+}
+</style>
+<noscript><style>#report-loading-text{display:none}</style></noscript>
+<script id="report-startup-check">
+document.addEventListener('DOMContentLoaded',()=>{
+  if(document.documentElement.hasAttribute('data-report-loading')){
+    document.getElementById('report-loading-text').textContent='报告加载失败，请重新生成 HTML。';
+  }
+},{once:true});
+</script>
 </head>
-<body>
+<body class="report-workbench">
+<div id="report-loading" role="status"><span id="report-loading-text">正在加载报告…</span><noscript>启用 JavaScript 后即可查看报告。</noscript></div>
+<aside class="studio-sidebar" id="studioSidebar" aria-label="报告目录">
+  <div class="studio-brand"><div><b>PerfZY</b><small>采集报告</small></div></div>
+  <div class="studio-nav-extra" id="studioExtraNav"></div>
+  <nav class="studio-nav"><div class="studio-nav-label">报告内容</div><div class="tab-inner" id="metricTabs"></div></nav>
+  <div class="studio-side-foot"><span class="studio-dot"></span><b>单文件 · 本地离线</b><br>性能采集与记录</div>
+</aside>
 <header class="topbar">
-  <img src="__PERFZY_LOGO_DATA_URI__" alt="PerfZY" style="width:36px;height:36px;object-fit:contain;margin-right:9px"><div class="brand">PerfZY</div><div class="brand-sub">PERFORMANCE CAPTURE STUDIO</div>
-  <div class="top-actions"><div class="format-menu-wrap"><button class="top-pill report-primary" id="generateTestReportButton" aria-expanded="false">生成测试报告 ▾</button><div class="report-format-menu hidden" id="reportFormatMenu"><div class="report-menu-title">生成专业测试报告</div><div class="report-menu-sub">选择多个格式一次下载。报告只使用当前所选场景；未选场景时使用显示区间。</div><div class="report-profile"><label for="reportCustomName">报告名称</label><input id="reportCustomName" maxlength="80" placeholder="留空则自动命名" autocomplete="off"><label for="reportTargetFps">评估模式</label><select id="reportTargetFps"><option value="none">仅分析，不判定</option><option value="30">30 FPS 参考门槛</option><option value="45">45 FPS 参考门槛</option><option value="60">60 FPS 参考门槛</option><option value="90">90 FPS 参考门槛</option><option value="120">120 FPS 参考门槛</option></select></div><div class="report-format-title">导出格式（可多选）</div><div class="report-format-grid"><label class="report-format-option"><input type="checkbox" data-report-format="html" checked><span><b>HTML</b><small>可视化、截图、打印</small></span></label><label class="report-format-option"><input type="checkbox" data-report-format="md" checked><span><b>Markdown</b><small>适合评审与版本库</small></span></label><label class="report-format-option"><input type="checkbox" data-report-format="csv"><span><b>CSV</b><small>场景与指标统计明细</small></span></label><label class="report-format-option"><input type="checkbox" data-report-format="json"><span><b>JSON</b><small>结构化结论与门槛</small></span></label></div><div class="report-scope-preview" id="reportScopePreview"></div><div class="report-menu-actions"><button class="action" id="reportSelectAllButton">全选</button><button class="action primary" id="generateSelectedReportsButton">生成所选格式</button></div></div></div><button class="top-pill" data-rename-report>重命名报告</button><button class="top-pill" id="topShotButton">截图回放</button><button class="top-pill" id="saveEditedButton">保存编辑版 HTML</button><button class="top-pill" id="csvButton">导出 CSV</button><button class="top-pill" id="printButton">打印 / PDF</button><span class="offline">● 本地离线 · 真实数据</span></div>
+  <button class="studio-nav-toggle" id="studioNavToggle" type="button"></button>
+  <div class="studio-caption"><span class="studio-crumb">报告</span><span class="path-divider">/</span><span>采集报告</span></div>
+  <div class="top-actions">
+    <div class="format-menu-wrap"><button class="top-pill report-primary" id="generateTestReportButton" aria-expanded="false">导出报告</button><div class="report-format-menu hidden" id="reportFormatMenu"><div class="report-menu-title">生成专业测试报告</div><div class="report-menu-sub">导出所选场景；未选场景时导出显示时间轴范围。曲线框选仅影响页面统计，不改变导出范围。</div><div class="report-profile"><label for="reportCustomName">报告名称</label><input id="reportCustomName" maxlength="80" placeholder="留空则自动命名" autocomplete="off"><label for="reportTargetFps">评估模式</label><select id="reportTargetFps"><option value="none">仅分析，不判定</option><option value="30">30 FPS 参考门槛</option><option value="45">45 FPS 参考门槛</option><option value="60">60 FPS 参考门槛</option><option value="90">90 FPS 参考门槛</option><option value="120">120 FPS 参考门槛</option></select></div><div class="report-format-title">导出格式（可多选）</div><div class="report-format-grid"><label class="report-format-option"><input type="checkbox" data-report-format="html" checked><span><b>HTML</b><small>可视化、截图、打印</small></span></label><label class="report-format-option"><input type="checkbox" data-report-format="md" checked><span><b>Markdown</b><small>适合评审与版本库</small></span></label><label class="report-format-option"><input type="checkbox" data-report-format="csv"><span><b>CSV</b><small>场景与指标统计明细</small></span></label><label class="report-format-option"><input type="checkbox" data-report-format="json"><span><b>JSON</b><small>结构化结论与门槛</small></span></label></div><div class="report-scope-preview" id="reportScopePreview"></div><div class="report-menu-actions"><button class="action" id="reportSelectAllButton">全选</button><button class="action primary" id="generateSelectedReportsButton">生成所选格式</button></div></div></div>
+    <button class="top-pill" id="topShotButton">截图回放</button>
+    <button class="top-pill" type="button" data-report-theme-toggle></button>
+    <details class="studio-more" id="studioMore">
+      <summary class="top-pill" aria-label="更多报告操作">更多 ···</summary>
+      <div class="studio-more-menu">
+        <button class="top-pill" data-rename-report>重命名报告</button>
+        <button class="top-pill" id="saveEditedButton">保存编辑版 HTML</button>
+        <button class="top-pill" id="csvButton">导出 CSV</button>
+        <button class="top-pill" id="printButton">打印 / PDF</button>
+      </div>
+    </details>
+  </div>
 </header>
 <div class="case-wrap">
-  <h1 class="case-title"><span id="reportDisplayName">性能测试报告</span><button class="rename-report" data-rename-report>重命名</button></h1>
-  <section class="case-hero">
-    <div class="app-cell"><div id="appIconHost"></div><div><div class="app-name" id="caseName"></div><div class="app-detail" id="caseProcess"></div><span class="platform-tag" id="platformTag"></span></div></div>
-    <div class="info-cell"><div class="info-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></svg></div><div><div class="info-label">测试设备</div><div class="info-value" id="deviceName"></div></div></div>
-    <div class="info-cell"><div class="info-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 3 8.2l9 4.7 9-4.7-9-4.7Z"/><path d="m3 13.2 9 4.7 9-4.7"/></svg></div><div><div class="info-label">系统版本</div><div class="info-value" id="systemName"></div></div></div>
-    <div class="info-cell"><div class="info-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></div><div><div class="info-label">测试时长</div><div class="info-value" id="durationText"></div></div></div>
-    <div class="info-cell"><div class="info-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4M16 3v4M3.5 10.5h17"/></svg></div><div><div class="info-label">采集时间</div><div class="info-value" id="startedText"></div></div></div>
+  <h1 class="case-title"><span id="reportDisplayName">性能测试报告</span></h1>
+  <section class="case-hero studio-session-card">
+    <div class="app-cell"><div id="appIconHost"></div><div><div class="app-name" id="caseName"></div><div class="app-detail" id="caseProcess"></div></div></div>
+    <div class="info-cell"><div><div class="info-label">测试设备</div><div class="info-value" id="deviceName"></div></div></div>
+    <div class="info-cell"><div><div class="info-label">系统版本</div><div class="info-value" id="systemName"></div></div></div>
+    <div class="info-cell"><div><div class="info-label">测试时长</div><div class="info-value" id="durationText"></div></div></div>
+    <div class="info-cell studio-last-fact"><div><div class="info-label">采集时间</div><div class="info-value" id="startedText"></div></div></div>
+    <div id="reportHealth" class="report-health" aria-label="采集结果摘要"></div>
   </section>
-  <div class="case-note"><span class="note-label">备注</span><span class="note-copy">PerfZY 本地采集报告 · 数据未上传服务器</span><span class="note-status" id="sampleStatus"></span></div>
 </div>
-<nav class="tabs"><div class="tab-inner" id="metricTabs"></div></nav>
+<nav class="tabs" aria-label="统计范围">
+  <div class="studio-scope-inner">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4m8 0h4v4M4 16v4h4m8 0h4v-4M8 12h8"/></svg>
+    <span class="studio-scope-label">统计范围</span>
+    <span class="section-sub" id="summaryScopeText"></span>
+    <span class="range-current" id="rangeCurrent"></span>
+    <span class="statistics-current" id="statisticsCurrent"></span>
+    <button class="action" id="clearStatistics" disabled>清除统计选区</button>
+    <button class="action primary" id="overviewReset">恢复全程</button>
+  </div>
+</nav>
 <main class="page">
-  <section class="paper chart-section" id="section-overview">
-    <div class="section-head"><span class="section-accent"></span><span class="section-title">概览</span><span class="section-sub" id="summaryScopeText">当前统计：显示范围</span><span class="grow"></span><button class="action primary" id="overviewReset">恢复全部</button></div>
-    <div class="overview-content">
-      <div id="reportHealth" class="report-health" aria-label="采集结果摘要"></div>
-      <div id="extremePoints" class="extreme-points"></div><div id="extremeNotice" class="extreme-notice" role="status"></div>
-      <div class="overview-kpis" id="overviewKpis"></div>
-      <div class="overview-row">
-        <div class="subcard"><div class="subcard-title">显示区间 · 仅拖动滑块改变曲线范围</div><div class="subcard-body"><div id="globalRange"></div><div class="range-actions"><span class="range-current" id="rangeCurrent"></span><span class="statistics-current" id="statisticsCurrent">统计区间：未框选</span><span class="grow"></span><button class="action" id="clearStatistics" disabled>清除统计选区</button><button class="action" id="rangeReset">恢复全部</button></div></div></div>
-        <div class="subcard"><div class="subcard-title">时间点批注与采集说明</div><div class="subcard-body event-list" id="eventList"></div></div>
-      </div>
-      <div class="segment-panel" id="sceneEditor">
-        <div class="segment-toolbar"><span class="segment-toolbar-title">场景时间段</span><span class="segment-selection-status" id="sceneSelectionStatus">未选择场景</span><span class="scene-save-status" id="sceneSaveStatus">编辑保存在当前报告会话</span><button class="action" id="deleteSceneButton" disabled>删除所选</button></div>
-        <div class="segment-table-wrap"><table><thead id="segmentHead"></thead><tbody id="segmentBody"></tbody></table></div>
+  <section class="paper chart-section" id="section-scenes">
+    <div class="section-head">
+      <span class="section-accent"></span><span class="section-title">场景对比</span>
+      <span class="section-sub">勾选场景同步筛选曲线与统计</span>
+      <div class="segment-toolbar studio-scene-toolbar"><span class="segment-toolbar-title">场景时间段</span><span class="segment-selection-status" id="sceneSelectionStatus">未选择场景</span><span class="scene-save-status" id="sceneSaveStatus">编辑保存在当前报告会话</span><button class="action" id="deleteSceneButton" disabled>删除所选</button></div>
+    </div>
+    <div class="segment-panel" id="sceneEditor">
+      <div class="segment-table-wrap"><table><thead id="segmentHead"></thead><tbody id="segmentBody"></tbody></table></div>
+      <details class="studio-scene-help"><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v.1M11 11h1v6h1"/></svg><span>场景选择与统计说明</span></summary>
         <div class="scene-editor-hint" id="sceneEditorHint"><b>选择方式：</b>直接勾选每个场景前的复选框；“全部数据”前也支持复选框，勾选后立即回到全量数据。表头复选框可全选所有场景。表格支持左右滑动，左侧“选择 / 场景时间段”和右侧“操作”都会保持锁定。需要修改时点击该场景右侧“操作”，编辑区只在当前行展开。</div>
+      </details>
+    </div>
+  </section>
+  <section class="paper chart-section" id="section-overview">
+    <div class="overview-content">
+      <div class="overview-kpis" id="overviewKpis"></div>
+      <div class="studio-secondary-controls">
+        <div class="studio-timeline">
+          <div class="studio-review-heading" title="调整显示范围时会退出场景筛选并清除统计框选"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M6 9v6m6-8v10m6-8v6"/></svg><b>显示时间轴</b><span>拖动两端调整图表显示范围</span></div>
+          <div id="globalRange"></div>
+        </div>
+        <details class="studio-extremes">
+          <summary class="studio-review-heading"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s5-5 5-10a5 5 0 1 0-10 0c0 5 5 10 5 10zM12 11h.01"/></svg><b>关键时间点</b><span>整次采集</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+          <div id="extremePoints" class="extreme-points"></div><div id="extremeNotice" class="extreme-notice" role="status"></div>
+        </details>
       </div>
     </div>
   </section>
-  <div class="chart-view-toolbar"><div><b>性能指标</b><span>常用图表默认展开，细项按需查看</span></div><button class="action" id="expandAllCharts">展开全部</button><button class="action" id="compactCharts">恢复精简视图</button></div>
+  <div class="chart-view-toolbar"><div><b>指标趋势</b><span>常用图表默认展开，细项按需查看</span></div><button class="action" id="expandAllCharts">展开全部</button><button class="action" id="compactCharts">恢复精简视图</button></div>
   <div id="chartSections"></div>
   <section class="shot-drawer screenshot-section" id="shotDrawer"><div class="drawer-head"><span class="drawer-title">截图回放</span><span class="drawer-badge" id="embeddedShotCount"></span><span class="section-sub">单击曲线定位截图 · 双击截图放大</span><button class="drawer-close" id="shotClose" title="收起截图">×</button></div><div class="drawer-preview" id="shotPreview"><button class="shot-nav shot-prev" id="shotPrev" title="上一张">‹</button><button class="shot-nav shot-next" id="shotNext" title="下一张">›</button></div><div class="drawer-meta" id="shotMeta"></div><div class="shot-scrubber"><input id="shotSlider" type="range" min="0" max="0" value="0" step="1" aria-label="截图时间"><div class="shot-scale"><span id="shotStartText"></span><span>拖动查看截图</span><span id="shotEndText"></span></div></div><div class="shot-list" id="shotList"></div></section>
-  <div class="footer">PerfZY Studio · 单文件离线 HTML 性能报告 · 所有数据均保存在本机</div>
+  <div class="footer">PerfZY · 单文件离线性能报告 · 数据保存在本机</div>
 </main>
 <div class="selection-tools hidden" id="selectionTools"><span class="selection-tools-text" id="selectionToolsText"></span><input class="scene-input" id="selectionSceneName" maxlength="40" placeholder="场景名称"><button class="action primary" id="selectionAddScene">＋ 添加为场景</button><span class="selection-tools-hint">点击曲线选区外可取消框选</span></div>
 <div class="shot-lightbox hidden" id="shotLightbox" role="dialog" aria-modal="true" aria-label="截图大图"><button class="shot-lightbox-close" id="shotLightboxClose" title="关闭">×</button><img id="shotLightboxImage" alt="截图大图"><div class="shot-lightbox-meta" id="shotLightboxMeta"></div></div>
@@ -413,12 +473,10 @@ function saveRenamedReport(){const name=String($("renameReportInput").value||"")
 applyReportDisplayName(reportDisplayName);
 $("caseName").textContent=targetName;
 $("caseProcess").textContent=R.target.process_name||R.target.package||R.target.label||"";
-$("platformTag").textContent="";
 $("deviceName").textContent=R.device.model||R.device.label||"未知设备";
 $("systemName").textContent=osText(R.device.os_version);
 $("durationText").textContent=fmtTime(R.export_scope?.duration??R.duration);
 $("startedText").textContent=cleanDate(R.started_at);
-$("sampleStatus").textContent=`${R.samples.length.toLocaleString()} 个真实样本 · ${R.screenshot_total} 张截图`;
 if(R.app_icon)$("appIconHost").innerHTML=`<img class="app-icon" src="${R.app_icon}" alt="">`;else $("appIconHost").innerHTML=`<div class="app-icon app-fallback">${esc(targetName.slice(0,1).toUpperCase())}</div>`;
 let left=R.export_scope?.ranges[0]?.start??0,right=R.export_scope?.ranges.at(-1)?.end??Math.max(R.duration,1e-6),hover=null,locked=null,drag=null,statStart=null,statEnd=null,raf=0,summaryRequested=false,selectedShot=0;
 const hiddenSeries=new Set();
@@ -585,10 +643,12 @@ function scopedExportPayload(){
 function exportEditedReport(){
   try{
     const payload=scopedExportPayload(),copy=document.documentElement.cloneNode(true);
+    copy.setAttribute("data-report-loading","");
+    window.PerfZYReportAI?.cleanExport(copy);
     copy.querySelector("#reportData").textContent=JSON.stringify(payload).replaceAll("<",String.fromCharCode(92)+"u003c");
     // Rendered DOM also contains scene names, statistics and screenshot data.
     // Remove it from the copy; startup rebuilds it from the scoped payload.
-    for(const id of ["chartSections","segmentHead","segmentBody","overviewKpis","extremePoints","eventList","shotList","shotMeta","reportScopePreview","reportHealth","shotLightboxMeta"]){const node=copy.querySelector("#"+id);if(node)node.innerHTML=""}
+    for(const id of ["chartSections","segmentHead","segmentBody","overviewKpis","extremePoints","shotList","shotMeta","reportScopePreview","reportHealth","shotLightboxMeta"]){const node=copy.querySelector("#"+id);if(node)node.innerHTML=""}
     copy.querySelectorAll("#shotPreview img").forEach(node=>node.remove());
     copy.querySelector("#shotLightboxImage")?.removeAttribute("src");
     copy.querySelectorAll("dialog").forEach(node=>node.removeAttribute("open"));
@@ -1039,7 +1099,7 @@ function generateSelectedReports(){
   button.disabled=true;topButton.disabled=true;button.textContent="正在生成…";
   try{
     const model=buildProfessionalReportModel($("reportTargetFps").value,$("reportCustomName").value),builders={html:buildProfessionalHtmlReport,md:buildProfessionalMarkdownReport,csv:buildProfessionalCsvReport,json:buildProfessionalJsonReport},files=formats.map(format=>builders[format](model));
-    files.forEach(downloadReportFile);setSceneMessage(`已生成 ${files.length} 个测试报告：${files.map(file=>file.fileName).join("、")}`);toggleReportFormatMenu(false);topButton.textContent=`已生成 ${files.length} 个文件 ✓`;setTimeout(()=>topButton.textContent="生成测试报告 ▾",1800);
+    files.forEach(downloadReportFile);setSceneMessage(`已生成 ${files.length} 个测试报告：${files.map(file=>file.fileName).join("、")}`);toggleReportFormatMenu(false);topButton.textContent=`已生成 ${files.length} 个文件 ✓`;setTimeout(()=>topButton.textContent="导出报告",1800);
   }catch(error){console.error(error);alert(`生成测试报告失败：${error?.message||error}`)}
   finally{button.disabled=false;topButton.disabled=false;button.textContent="生成所选格式"}
 }
@@ -1091,7 +1151,15 @@ function statisticsRanges(){
 function schedule(summary=false){summaryRequested=summaryRequested||summary;if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const update=summaryRequested;summaryRequested=false;drawAll(update)})}
 let activeTabKey;
 function setActiveTab(key){if(activeTabKey===key)return;activeTabKey=key;document.querySelectorAll(".tab").forEach(tab=>{const active=tab.dataset.section===key;tab.classList.toggle("active",active);active?tab.setAttribute("aria-current","true"):tab.removeAttribute("aria-current")})}
-function buildTabs(){$("metricTabs").innerHTML=[`<button class="tab active" data-section="overview">概览</button>`,...R.groups.map(g=>`<button class="tab" data-section="${esc(g.key)}">${esc(g.title)}</button>`)].join("");$("metricTabs").querySelectorAll(".tab").forEach(button=>button.onclick=()=>{setActiveTab(button.dataset.section);setChartCollapsed(document.getElementById("section-"+button.dataset.section),false);schedule(false);document.getElementById("section-"+button.dataset.section)?.scrollIntoView({behavior:"smooth",block:"start"})})}
+function buildTabs(groupLabel, iconFor){
+  const tabs=[{key:"overview",title:"报告概览"},...R.groups], host=$("metricTabs");
+  host.innerHTML=tabs.map(group=>`<button class="tab${group.key==="overview"?" active":""}" data-section="${esc(group.key)}" title="${esc(group.title)}">${iconFor(group.key)}<span>${esc(groupLabel(group))}</span></button>`).join("");
+  host.querySelectorAll(".tab").forEach(button=>button.onclick=()=>{
+    const key=button.dataset.section, section=$("section-"+key);
+    setActiveTab(key);setChartCollapsed(section,false);schedule(false);
+    section?.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+}
 function extremePoint(rows,key,mode){
   let best=null;
   for(const row of rows){if(!Number.isFinite(row[key])||!Number.isFinite(row.elapsed))continue;if(best===null||(mode==="min"?row[key]<best[key]:row[key]>best[key]))best=row}
@@ -1118,9 +1186,15 @@ function buildReportHealth(){
   const title=interrupted?"采集提前中断":reason?"采集已结束":"结束状态未记录";
   const detail=reason||"这份记录没有结束原因，不能据此判断是否正常结束。";
   const host=$("reportHealth");host.classList.toggle("warning",interrupted||missing.length>0);
-  host.innerHTML=`<div class="health-main"><div class="health-label">本次采集 · 全部数据</div><div class="health-title">${esc(title)}</div><div class="health-detail">${esc(detail)}</div></div><div><div class="health-label">记录时长</div><div class="health-number">${fmtTime(R.export_scope?.duration??R.duration)}</div></div><div><div class="health-label">采样记录</div><div class="health-number">${R.samples.length.toLocaleString()}</div></div><div><div class="health-label">有数据的指标</div><div class="health-number">${Object.keys(R.metrics).length}</div></div>${missing.length?`<div class="health-missing">以下已请求的指标未收到有效数据：${missing.map(key=>esc(R.metric_requests?.titles?.[key]||R.metric_provenance?.[key]?.title||key)).join("、")}</div>`:""}`;
+  host.innerHTML=`<div class="health-main"><div class="health-label">本次采集 · 全部数据</div><div class="health-title">${esc(title)}</div><div class="health-detail">${esc(detail)}</div></div><div class="studio-health-facts"><div><div class="health-label">记录时长</div><div class="health-number">${fmtTime(R.export_scope?.duration??R.duration)}</div></div><div><div class="health-label">采样记录</div><div class="health-number">${R.samples.length.toLocaleString()}</div></div><div><div class="health-label">有数据的指标</div><div class="health-number">${Object.keys(R.metrics).length}</div></div></div>${missing.length?`<div class="health-missing">以下已请求的指标未收到有效数据：${missing.map(key=>esc(R.metric_requests?.titles?.[key]||R.metric_provenance?.[key]?.title||key)).join("、")}</div>`:""}`;
 }
-function buildOverview(){buildReportHealth();$("globalRange").innerHTML=rangeMarkup("global");const eventRows=[...R.annotations.map(annotation=>`<div class="event"><span class="event-time">${fmtTime(annotation.elapsed)}</span><span>${esc(annotation.text)}</span></div>`),...R.notes.map(note=>`<div class="event"><span class="event-time">INFO</span><span>${esc(note)}</span></div>`)];$("eventList").innerHTML=eventRows.join("")||'<div class="empty">本次测试没有额外批注</div>';const priority=["fps","fps_1_low","fps_0_1_low","frame_time","frame_time_p95","jank_rate","dropped_frame_rate","app_cpu","total_cpu","app_gpu_usage","memory","private_memory","virtual_memory","available_memory","thread_count","handle_count",...Object.keys(R.metrics)];segmentMetricKeys=[...new Set(priority)].filter(key=>R.metrics[key]).slice(0,12);renderSceneEditor();buildSegmentTable()}
+function buildOverview(){
+  buildReportHealth();
+  $("globalRange").innerHTML=rangeMarkup("global");
+  const priority=["fps","fps_1_low","fps_0_1_low","frame_time","frame_time_p95","jank_rate","dropped_frame_rate","app_cpu","total_cpu","app_gpu_usage","memory","private_memory","virtual_memory","available_memory","thread_count","handle_count",...Object.keys(R.metrics)];
+  segmentMetricKeys=[...new Set(priority)].filter(key=>R.metrics[key]).slice(0,12);
+  renderSceneEditor();
+}
 function buildSceneBar(){if(!R.segments.length)return'<div class="scene-empty">本次测试没有场景时间段标签</div>';const filtered=selectedSegmentRanges.length>0,segments=filtered?selectedSegments().sort((a,b)=>a.start-b.start||a.end-b.end):R.segments;return segments.map(segment=>{const mappedLeft=filtered?filteredTimeToRatio(segment.start):segment.start/Math.max(R.duration,1),mappedRight=filtered?filteredTimeToRatio(segment.end):segment.end/Math.max(R.duration,1),leftPercent=Math.max(0,Math.min(100,(mappedLeft??0)*100)),rightPercent=Math.max(leftPercent,Math.min(100,(mappedRight??mappedLeft??0)*100)),active=selectedSegmentIds.has(segment.id);return`<button class="scene-segment ${active?"active":""}" data-segment="${esc(segment.id)}" aria-pressed="${active?"true":"false"}" title="${esc(segment.name)} · ${fmtTime(segment.start)}—${fmtTime(segment.end)} · 单击勾选/取消 · 双击改名" style="left:${leftPercent}%;width:${Math.max(.4,rightPercent-leftPercent)}%;background:${segment.color}">${esc(segment.name)}</button>`}).join("")}
 let sceneClickTimer=null,renamingSceneId=null;
 function openSceneRename(id){
@@ -1158,7 +1232,28 @@ function setChartCollapsed(section,collapsed){
 function applyCompactCharts(compact){
   R.groups.forEach(group=>setChartCollapsed(document.getElementById("section-"+group.key),compact&&compactGroupKeys.has(group.key)));schedule(false);
 }
-function buildCharts(){$("chartSections").innerHTML=R.groups.map((group,index)=>`<section class="paper chart-section${compactGroupKeys.has(group.key)?" collapse":""}" id="section-${esc(group.key)}"><div class="section-head"><span class="section-accent"></span><span class="section-title">${esc(group.title)}</span><span class="section-sub">单击锁定 · 同点再点 / Esc 解锁 · 拖动框选 · 底部滑块调整范围</span><span class="grow"></span><button class="action icon collapse-toggle" data-collapse="${index}" aria-expanded="${!compactGroupKeys.has(group.key)}" title="收起或展开">${compactGroupKeys.has(group.key)?"展开":"收起"}</button></div><div class="chart-body"><div class="metric-summary" id="summary-${index}"></div><div class="scene-bar">${buildSceneBar()}</div><div class="chart-box"><canvas data-index="${index}"></canvas></div><div class="chart-controls"><div>${rangeMarkup("chart-"+index)}</div><div class="chart-legend" id="legend-${index}"></div></div></div></section>`).join("");bindSceneBars();document.querySelectorAll(".collapse-toggle").forEach(button=>button.onclick=()=>{const section=button.closest(".chart-section");setChartCollapsed(section,!section.classList.contains("collapse"));schedule(false)});document.querySelectorAll("canvas").forEach(canvas=>{canvas.addEventListener("pointermove",event=>chartPointerMove(canvas,event));canvas.addEventListener("pointerleave",()=>{if(!drag){hover=null;hideTooltip();schedule()}});canvas.addEventListener("pointerdown",event=>chartPointerDown(canvas,event));canvas.addEventListener("pointerup",event=>chartPointerUp(canvas,event));canvas.addEventListener("pointercancel",()=>{drag=null;clearChartProbe()});canvas.addEventListener("dblclick",()=>{locked=null;hideTooltip();setRange(0,R.duration)})})}
+function buildCharts(groupLabel,helpIcon){
+  $("chartSections").innerHTML=R.groups.map((group,index)=>{
+    const collapsed=compactGroupKeys.has(group.key),label=groupLabel(group);
+    return `<section class="paper chart-section${collapsed?" collapse":""}" id="section-${esc(group.key)}">
+      <div class="section-head">
+        <div class="studio-chart-title"><span class="section-title" title="${esc(group.title||label)}">${esc(label)}</span><span class="section-sub">${group.keys.length} 项指标</span></div>
+        <div class="studio-chart-actions">
+          <details class="studio-help"><summary aria-label="图表操作说明" title="图表操作说明">${helpIcon}</summary><div>单击：锁定时间点<br>再次单击 / Esc：解除锁定<br>拖动框选：计算选区统计<br>底部滑块：调整显示范围<br>图例：隐藏或显示单项指标</div></details>
+          <button class="action icon collapse-toggle" data-collapse="${index}" type="button"></button>
+        </div>
+      </div>
+      <div class="chart-legend studio-chart-legend" id="legend-${index}"></div>
+      <div class="chart-body" id="section-${esc(group.key)}-body">
+        <div class="metric-summary" id="summary-${index}" aria-label="当前统计范围的指标摘要"></div>
+        <div class="scene-bar">${buildSceneBar()}</div>
+        <div class="chart-box"><canvas data-index="${index}"></canvas></div>
+        <div class="chart-controls"><div>${rangeMarkup("chart-"+index)}</div></div>
+      </div>
+    </section>`;
+  }).join("");
+  bindSceneBars();document.querySelectorAll(".collapse-toggle").forEach(button=>button.onclick=()=>{const section=button.closest(".chart-section");setChartCollapsed(section,!section.classList.contains("collapse"));schedule(false)});document.querySelectorAll("canvas").forEach(canvas=>{canvas.addEventListener("pointermove",event=>chartPointerMove(canvas,event));canvas.addEventListener("pointerleave",()=>{if(!drag){hover=null;hideTooltip();schedule()}});canvas.addEventListener("pointerdown",event=>chartPointerDown(canvas,event));canvas.addEventListener("pointerup",event=>chartPointerUp(canvas,event));canvas.addEventListener("pointercancel",()=>{drag=null;clearChartProbe()});canvas.addEventListener("dblclick",()=>{locked=null;hideTooltip();setRange(0,R.duration)})})
+}
 function chartObservationRanges(){return selectedSegmentRanges.length?selectedSegmentRanges:[{start:left,end:right}]}
 function nearestChartObservation(group,time){
   const ranges=chartObservationRanges();let nearest=null;
@@ -1313,10 +1408,8 @@ function drawFilteredChart(canvas,group,index,rows){
   drawChartTicks(c,p,w,ymin,ymax,filteredRatioToTime,palette);
 }
 function updateSummaries(rows){
-  const priority=["fps","fps_1_low","fps_0_1_low","frame_time","app_cpu","app_gpu_usage","memory","jank_rate","dropped_frame_rate",...Object.keys(R.metrics)],keys=[...new Set(priority)].filter(k=>R.metrics[k]&&statsFor(k,rows)).slice(0,6);
-  $("overviewKpis").innerHTML=keys.map(k=>{const s=statsFor(k,rows),m=R.metrics[k];return`<div class="summary-item"><div class="summary-name">Avg(${esc(m.title)})</div><div class="summary-value" style="color:${reportMetricColor(k,m.color)}">${fmt(s.avg,m.unit,true)}</div><div class="summary-extra">MIN ${fmt(s.min,m.unit)} · MAX ${fmt(s.max,m.unit)} · P95 ${fmt(s.p95,m.unit)}</div></div>`}).join("");
   R.groups.forEach((g,i)=>{
-    const visible=g.keys.filter(k=>!hiddenSeries.has(k)),summary=visible.map(k=>{const s=statsFor(k,rows),m=R.metrics[k];return`<div class="metric-mini"><div class="metric-mini-name">Avg(${esc(m.title)})</div><div class="metric-mini-value" style="color:${reportMetricColor(k,m.color)}">${s?fmt(s.avg,m.unit,true):"N/A"}</div>${g.key==="memory"?`<div class="summary-extra">峰值 ${s?esc(fmt(s.max,m.unit)):"无数据"}<br>${s?fmtTime(extremePoint(rows,k,"max").elapsed)+" · 当前统计范围":"当前统计范围"}</div>`:""}</div>`}).join("");
+    const visible=g.keys.filter(k=>!hiddenSeries.has(k)),summary=visible.map(k=>{const s=statsFor(k,rows),m=R.metrics[k];return`<div class="metric-mini"><div class="metric-mini-name">平均 · ${esc(m.title)}</div><div class="metric-mini-value" style="color:${reportMetricColor(k,m.color)}">${s?fmt(s.avg,m.unit,true):"N/A"}</div>${g.key==="memory"?`<div class="summary-extra">峰值 ${s?esc(fmt(s.max,m.unit)):"无数据"}<br>${s?fmtTime(extremePoint(rows,k,"max").elapsed)+" · 当前统计范围":"当前统计范围"}</div>`:""}</div>`}).join("");
     const host=$("summary-"+i),hasFps=g.key==="fps"&&visible.includes('fps');
     host.classList.toggle('fps-summary',hasFps);
     host.innerHTML=summary+(hasFps?fpsQualityMarkup(fpsQualityStats(rows,statisticsRanges()),reportMetricColor("fps",R.metrics.fps.color)):'');
@@ -1333,7 +1426,7 @@ function loadVisibleShots(){
   },{root:document.getElementById("shotList"),rootMargin:"200px"});
   for(const img of images){if(shotObserver)shotObserver.observe(img);else{img.src=R.screenshots[Number(img.dataset.shotIndex)].image;img.removeAttribute("data-shot-index")}}
 }
-function buildShots(){const hasShots=R.screenshots.length>0,markup=R.screenshots.map((s,i)=>`<button class="shot" data-index="${i}" title="双击放大"><img data-shot-index="${i}" loading="lazy" decoding="async" alt="截图 ${fmtTime(s.elapsed)}"><span class="shot-info"><b>${fmtTime(s.elapsed)}</b><small>第 ${i+1} 张 · 单击定位曲线 · 双击放大</small></span></button>`).join("");$("embeddedShotCount").textContent=hasShots?`内嵌 ${R.screenshots.length} 张`:"没有截图";$("topShotButton").classList.toggle("hidden",!hasShots);$("shotDrawer").classList.remove("open");document.body.classList.remove("shot-open");$("shotList").innerHTML=markup;$("shotList").querySelectorAll(".shot").forEach(button=>{button.onclick=()=>selectScreenshot(+button.dataset.index,true);button.ondblclick=event=>{event.preventDefault();selectScreenshot(+button.dataset.index,false);openShotLightbox()}});$("shotSlider").max=Math.max(0,R.screenshots.length-1);$("shotSlider").disabled=!hasShots;$("shotStartText").textContent=hasShots?fmtTime(R.screenshots[0].elapsed):"";$("shotEndText").textContent=hasShots?fmtTime(R.screenshots.at(-1).elapsed):"";$("shotSlider").addEventListener("input",event=>selectScreenshot(+event.target.value,true));$("shotPrev").onclick=()=>stepScreenshot(-1);$("shotNext").onclick=()=>stepScreenshot(1);$("shotPreview").ondblclick=openShotLightbox;if(hasShots)selectScreenshot(0,false)}
+function buildShots(){const hasShots=R.screenshots.length>0,markup=R.screenshots.map((s,i)=>`<button class="shot" data-index="${i}" title="双击放大"><img data-shot-index="${i}" loading="lazy" decoding="async" alt="截图 ${fmtTime(s.elapsed)}"><span class="shot-info"><b>${fmtTime(s.elapsed)}</b><small>第 ${i+1} 张 · 单击定位曲线 · 双击放大</small></span></button>`).join("");$("embeddedShotCount").textContent=hasShots?`内嵌 ${R.screenshots.length} 张`:"没有截图";const shotButton=$("topShotButton");shotButton.disabled=!hasShots;shotButton.title=hasShots?"":"这份源报告未包含截图";$("shotDrawer").classList.remove("open");document.body.classList.remove("shot-open");$("shotList").innerHTML=markup;$("shotList").querySelectorAll(".shot").forEach(button=>{button.onclick=()=>selectScreenshot(+button.dataset.index,true);button.ondblclick=event=>{event.preventDefault();selectScreenshot(+button.dataset.index,false);openShotLightbox()}});$("shotSlider").max=Math.max(0,R.screenshots.length-1);$("shotSlider").disabled=!hasShots;$("shotStartText").textContent=hasShots?fmtTime(R.screenshots[0].elapsed):"";$("shotEndText").textContent=hasShots?fmtTime(R.screenshots.at(-1).elapsed):"";$("shotSlider").addEventListener("input",event=>selectScreenshot(+event.target.value,true));$("shotPrev").onclick=()=>stepScreenshot(-1);$("shotNext").onclick=()=>stepScreenshot(1);$("shotPreview").ondblclick=openShotLightbox;if(hasShots)selectScreenshot(0,false)}
 // Screenshot evidence is bounded by capture periods and expected cadence.
 function screenshotMatchAt(report,time){
   const finite=value=>{if(value==null||typeof value==='string'&&!value.trim())return null;const n=Number(value);return Number.isFinite(n)&&n>=0?n:null};
@@ -1391,15 +1484,15 @@ function observeChartVisibility(){
   const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))schedule(false)});
   document.querySelectorAll("canvas").forEach(canvas=>observer.observe(canvas));
 }
-function observeSections(){const sections=[...document.querySelectorAll(".chart-section")];if(!sections.length)return;let pending=false;const update=()=>{pending=false;const viewportTop=document.querySelector(".tabs")?.getBoundingClientRect().bottom||103,viewportBottom=window.innerHeight;let current=sections[0],largest=-1;for(const section of sections){const box=section.getBoundingClientRect(),visible=Math.max(0,Math.min(box.bottom,viewportBottom)-Math.max(box.top,viewportTop));if(visible>largest){largest=visible;current=section}}if(window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-2)current=sections.at(-1);setActiveTab(current.id.replace("section-",""))};const request=()=>{if(!pending){pending=true;requestAnimationFrame(update)}};window.addEventListener("scroll",request,{passive:true});window.addEventListener("resize",request);update()}
-$("overviewReset")&&( $("overviewReset").onclick=()=>{selectedSegmentIds.clear();clearStatistics();setRange(0,R.duration);refreshSceneUI()} );$("rangeReset")&&( $("rangeReset").onclick=()=>setRange(0,R.duration) );$("clearStatistics")&&( $("clearStatistics").onclick=clearStatistics );
+$("overviewReset")&&( $("overviewReset").onclick=()=>{selectedSegmentIds.clear();clearStatistics();setRange(0,R.duration);refreshSceneUI()} );$("clearStatistics")&&( $("clearStatistics").onclick=clearStatistics );
 $("selectionAddScene").onclick=()=>addSceneFromSelection($("selectionSceneName").value);$("deleteSceneButton").onclick=deleteSelectedScenes;$("saveEditedButton").onclick=exportEditedReport;document.querySelectorAll("[data-rename-report]").forEach(button=>button.onclick=openRenameCurrentReport);$("cancelRenameReportButton").onclick=()=>$("renameReportDialog").close();$("saveRenameReportButton").onclick=saveRenamedReport;$("renameReportInput").addEventListener("keydown",event=>{if(event.key==="Enter")saveRenamedReport()});$("generateTestReportButton").onclick=event=>{event.stopPropagation();toggleReportFormatMenu()};$("reportFormatMenu").onclick=event=>event.stopPropagation();$("reportSelectAllButton").onclick=selectAllReportFormats;$("generateSelectedReportsButton").onclick=generateSelectedReports;$("reportTargetFps").onchange=updateReportScopePreview;$("reportCustomName").addEventListener("keydown",event=>{if(event.key==="Enter")generateSelectedReports()});document.addEventListener("click",()=>toggleReportFormatMenu(false));document.addEventListener("keydown",event=>{if(event.key==="Escape")toggleReportFormatMenu(false)});
 $("selectionSceneName").addEventListener("keydown",event=>{if(event.key==="Enter")addSceneFromSelection(event.target.value)});
 $("topShotButton").onclick=()=>toggleDrawer(true);$("shotClose").onclick=()=>toggleDrawer(false);$("shotLightboxClose").onclick=closeShotLightbox;$("shotLightbox").onclick=event=>{if(event.target===$("shotLightbox"))closeShotLightbox()};
 $("csvButton").onclick=exportCsv;$("printButton").onclick=printScopedReport;
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!$("shotLightbox").classList.contains("hidden"))closeShotLightbox();else if(event.key==="Escape"&&$("shotDrawer").classList.contains("open"))toggleDrawer(false);else if(event.key==="Escape"){locked=null;hover=null;hideTooltip();clearStatistics();schedule()}else if($("shotDrawer").classList.contains("open")&&event.target.tagName!=="INPUT"&&event.key==="ArrowLeft")stepScreenshot(-1);else if($("shotDrawer").classList.contains("open")&&event.target.tagName!=="INPUT"&&event.key==="ArrowRight")stepScreenshot(1)});
-prepareChartLayout();$("expandAllCharts").onclick=()=>applyCompactCharts(false);$("compactCharts").onclick=()=>applyCompactCharts(true);loadSegmentEdits();rebuildSelectedSegmentRanges();buildTabs();buildOverview();buildCharts();bindRanges();buildLegends();buildShots();buildExtremePoints();syncRanges();syncStatistics();drawAll(true);observeSections();observeChartVisibility();window.addEventListener("resize",()=>schedule(false));
 </script>
 <script id="report-workbench-layout">__PERFZY_WORKBENCH_SCRIPT__</script>
+<style id="report-ai-style">__PERFZY_REPORT_AI_STYLE__</style>
+<script id="report-ai-script">__PERFZY_REPORT_AI_SCRIPT__</script>
 </body>
 </html>

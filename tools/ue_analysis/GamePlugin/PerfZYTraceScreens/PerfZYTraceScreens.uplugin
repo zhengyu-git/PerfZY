@@ -1,0 +1,22 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0",
+  "FriendlyName": "PerfZY Trace Screenshots",
+  "Description": "Capture game viewport images on the Unreal Trace clock during an opted-in development recording.",
+  "Category": "Profiling",
+  "EnabledByDefault": true,
+  "CanContainContent": false,
+  "Modules": [
+    {
+      "Name": "PerfZYTraceScreens",
+      "Type": "Runtime",
+      "LoadingPhase": "PostEngineInit",
+      "PlatformAllowList": [
+        "Win64",
+        "IOS"
+      ]
+    }
+  ]
+}
+
