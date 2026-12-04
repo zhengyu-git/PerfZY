@@ -3,15 +3,18 @@ from __future__ import annotations
 
 from .metrics import METRIC_BY_KEY, platform_metric_title, platform_metric_note
 from .models import Platform
-from .jank import JANK_METRICS, JANK_CONTRACT, JANK_DESCRIPTION
+from .jank import DISPLAY_FRAME_METRICS, DISPLAY_JANK_CONTRACT, JANK_METRICS, JANK_CONTRACT, JANK_DESCRIPTION
 
 
 def canonical_platform(device) -> str:
+    if not isinstance(device, dict):
+        return ''
     aliases = {'安卓设备': 'android', 'iOS 设备': 'ios', 'Windows 本机': 'windows'}
     raw = device.get('platform', '')
-    value = aliases.get(raw, raw)
-    if value in {'android', 'ios', 'windows'}:
-        return str(value)
+    if isinstance(raw, str):
+        value = aliases.get(raw, raw)
+        if value in {'android', 'ios', 'windows'}:
+            return str(value)
     prefix = str(device.get('id', '')).partition(':')[0]
     return prefix if prefix in {'android', 'ios', 'windows'} else ''
 
@@ -50,13 +53,22 @@ def metric_provenance(platform: str | Platform, keys, process_scope=None, collec
         elif platform is Platform.WINDOWS and key in {'dropped_frames','dropped_frame_rate'}:
             source, scope, method = 'PresentMon 显示跟踪', '目标 PID 及其子进程', '已知显示状态的未显示帧计数/占比'
             note = '仅应用呈现模式没有显示丢帧结果；缺失不是零，也不能认定没有丢帧。'
+        elif key in DISPLAY_FRAME_METRICS:
+            source, scope = {
+                Platform.WINDOWS: ('PresentMon 显示计时', '选中应用呈现流的已显示帧'),
+                Platform.ANDROID: ('SurfaceFlinger --latency', '目标 SurfaceFlinger 图层'),
+                Platform.IOS: ('Instruments CoreProfileSessionTap', '设备 CoreAnimation，经目标活动状态筛选'),
+            }[platform]
+            method = '有效显示帧间隔的窗口均值' if key == 'display_frame_time' else DISPLAY_JANK_CONTRACT
+            note = platform_metric_note(key, platform)
         elif key in {'frame_time', 'frame_time_p95', 'frame_time_p99', 'jank', 'big_jank', 'small_jank', 'jank_rate', 'dropped_frames'}:
             source = {'android': 'gfxinfo 完整帧 / SurfaceFlinger 直方图',
                       'windows': 'PresentMon 帧数据', 'ios': 'CoreAnimation'}[platform.value]
             scope = '目标进程/图层' if platform is not Platform.IOS else '设备级计数，经目标活动状态筛选'
             method = '采样窗口派生'
             note = 'Android 直方图是桶值近似；缺少分布时平均帧间隔可由 1000/FPS 估计。Android 掉帧为刷新预算推算，不等同 Windows 未显示帧事件。' if platform is Platform.ANDROID else '报告再次计算的分位数表示窗口采样值分布，不是原始逐帧分布。'
-        elif key in {'memory', 'memory_growth', 'java_heap', 'native_heap', 'graphics_memory', 'swap_memory', 'app_uss'}:
+        elif key in {'memory', 'memory_growth', 'java_heap', 'native_heap', 'graphics_memory', 'swap_memory',
+                     'app_uss', 'android_private_dirty', 'android_private_clean'}:
             source = 'dumpsys meminfo --local' if platform is Platform.ANDROID else '操作系统进程内存计数器'
             scope, method = '目标进程', '实测快照' if key != 'memory_growth' else '相对起始 PSS 差值'
             note = 'PSS 与 RSS 不互相替代；异步 PSS 使用自身采集完成时间。' if platform is Platform.ANDROID else definition.description
@@ -75,11 +87,19 @@ def metric_provenance(platform: str | Platform, keys, process_scope=None, collec
                 source, scope, method = 'Qualcomm KGSL gpubusy（需要节点可读）', '设备 GPU（非应用独占）', 'busy / total'
             elif key == 'app_gpu_memory':
                 source, scope, method = 'dumpsys gpu PID Proc total / Graphics PSS 回退', '目标主进程', '不同口径快照，可回退；实际来源见采集诊断'
-            elif key in {'app_rss', 'app_threads'}:
+            elif key in {'app_rss', 'app_threads', 'android_virtual_memory'}:
                 source, scope, method = '/proc/<pid>/status', '目标主进程', '进程快照'
+            elif key == 'available_memory':
+                source, scope, method = '/proc/meminfo MemAvailable', '整机', '可用内存快照'
+            elif key in {'screen_brightness', 'screen_refresh_rate', 'thermal_status'}:
+                source = {'screen_brightness': 'Android Settings.System SCREEN_BRIGHTNESS',
+                          'screen_refresh_rate': 'dumpsys display active mode',
+                          'thermal_status': 'dumpsys thermalservice'}[key]
+                scope, method = '设备', '系统状态快照'
             elif key in {'temperature', 'power', 'battery_level', 'battery_current', 'battery_voltage'}:
                 source, scope = 'dumpsys battery / battery sysfs', '设备电池（非应用独占）'
-            elif key in {'gpu_frequency', 'gpu_max_frequency', 'gpu_temperature', 'cpu_temperature', 'cpu_frequency', 'cpu_online_cores'} or key.startswith('cpu_core_'):
+            elif key in {'gpu_frequency', 'gpu_max_frequency', 'gpu_temperature', 'cpu_temperature',
+                         'cpu_frequency', 'cpu_online_cores', 'npu_temperature'} or key.startswith('cpu_core_'):
                 source, scope = '设备 procfs / sysfs（需要节点可读）', '设备硬件（非应用独占）'
             if key == 'dropped_frames':
                 method = '刷新预算推算，非显示丢帧实测'
@@ -89,6 +109,10 @@ def metric_provenance(platform: str | Platform, keys, process_scope=None, collec
             source, scope, method = 'Windows 物理内存状态', '整机', '物理内存快照'
         if platform is Platform.WINDOWS and key in {'system_commit_memory', 'system_commit_limit'}:
             source, scope, method = 'Windows PDH Memory', '整机', '系统提交量 / 提交上限快照'
+        if platform is Platform.WINDOWS and key in {'system_cpu_utility', 'disk_queue_length'}:
+            source, scope, method = 'Windows PDH', '整机', definition.description
+        if platform is Platform.WINDOWS and (key == 'cpu_frequency' or key.endswith('_clock') and key.startswith('cpu_core_')):
+            source, scope, method = 'Windows CallNtPowerInformation', '整机逻辑核', 'CurrentMhz 快照'
         if platform is Platform.WINDOWS and key in {'system_gpu_usage', 'system_gpu_3d'}:
             source, scope = 'Windows PDH GPU Engine', '整机可读显卡及进程'
             method = '同一物理引擎合计进程使用率，再取最忙的引擎'
@@ -103,6 +127,8 @@ def metric_provenance(platform: str | Platform, keys, process_scope=None, collec
                 note += ' 逐进程读取后求和；任一已发现进程缺失时聚合指标保持缺失；新进程先建立增量基线。动态快照无法证明捕获全部短命子进程。'
                 if key == 'memory':
                     note += ' 工作集为 RSS 相加，共享页可能重复计数，不是唯一物理内存。'
+        if platform is Platform.WINDOWS and key in {'windows_virtual_bytes', 'windows_private_working_set'}:
+            source, scope, method = 'Windows PDH Process', windows_resource_scope, '按 PID 匹配同一批计数器后汇总'
         if platform is Platform.IOS:
             note = platform_metric_note(key, platform)
             if key == 'frame_time':

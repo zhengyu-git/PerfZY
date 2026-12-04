@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from .models import MetricDefinition, Platform
-from .jank import JANK_DESCRIPTION, JANK_METRICS
+from .jank import DISPLAY_JANK_DESCRIPTION, DISPLAY_JANK_METRICS, JANK_DESCRIPTION, JANK_METRICS
 
 
 ALL = frozenset(Platform)
@@ -17,11 +17,16 @@ _CORE_COLORS = ("#66a3ff", "#58c7d9", "#55c98b", "#a7cf55", "#e3c34f", "#ef9b52"
 
 METRICS: tuple[MetricDefinition, ...] = (
     MetricDefinition("fps", "FPS", "FPS", "frame", "#d84ab8", IMPLEMENTED, "Frames rendered per second"),
-    MetricDefinition("fps_1_low", "1% Low FPS", "FPS", "frame", "#f07acb", WINDOWS, "Rolling 60-second average FPS of the slowest one percent of presented frames"),
-    MetricDefinition("fps_0_1_low", "0.1% Low FPS", "FPS", "frame", "#b96be3", WINDOWS, "Rolling 60-second average FPS of the slowest 0.1 percent of presented frames"),
+    MetricDefinition("fps_1_low", "1% Low", "FPS", "frame", "#f07acb", WINDOWS, "Rolling 60-second average FPS of the slowest one percent of presented frames"),
+    MetricDefinition("fps_0_1_low", "0.1% Low", "FPS", "frame", "#b96be3", WINDOWS, "Rolling 60-second average FPS of the slowest 0.1 percent of presented frames"),
     MetricDefinition("frame_time", "Frame Time", "ms", "frame", "#20c8d8", IMPLEMENTED, "Time interval between consecutive presented frames"),
-    MetricDefinition("frame_jank", "Jank", "count", "jank_events", "#ff944d", IMPLEMENTED, JANK_DESCRIPTION),
-    MetricDefinition("frame_big_jank", "Big Jank", "count", "jank_events", "#f25573", IMPLEMENTED, JANK_DESCRIPTION),
+    MetricDefinition("display_frame_time", "FTime", "ms", "display_frame_time", "#20c8d8", IMPLEMENTED,
+                     "Mean display frame interval observed during this sample",
+                     "Requires display timing from the device or PresentMon"),
+    MetricDefinition("display_jank", "Jank", "count", "display_jank", "#ff944d", IMPLEMENTED, DISPLAY_JANK_DESCRIPTION),
+    MetricDefinition("display_big_jank", "BigJank", "count", "display_jank", "#f25573", IMPLEMENTED, DISPLAY_JANK_DESCRIPTION),
+    MetricDefinition("frame_jank", "Jank (PerfZY)", "count", "jank_events", "#ff944d", IMPLEMENTED, JANK_DESCRIPTION),
+    MetricDefinition("frame_big_jank", "BigJank (3×)", "count", "jank_events", "#f25573", IMPLEMENTED, JANK_DESCRIPTION),
     MetricDefinition("jank", "Slow Frames (33.34–50.01 ms)", "count", "frame", "#ff944d", WINDOWS | ANDROID, "Fixed-threshold frame count in (33.34,50.01] ms; not ordered-frame Jank"),
     MetricDefinition("big_jank", "Slow Frames (>50.01 ms)", "count", "frame", "#f25573", WINDOWS | ANDROID, "Fixed-threshold frame count above 50.01 ms; not ordered-frame Big Jank"),
     MetricDefinition("small_jank", "Slow Frames (16.67–33.34 ms)", "count", "frame", "#9d6ce8", WINDOWS | ANDROID, "Fixed-threshold frame count in (16.67,33.34] ms"),
@@ -36,20 +41,27 @@ METRICS: tuple[MetricDefinition, ...] = (
     MetricDefinition("gpu_busy", "GPU Busy", "ms", "gpu_frame", "#b35ee4", WINDOWS, "Time the GPU actively worked on each presented frame"),
     MetricDefinition("gpu_wait", "GPU Wait", "ms", "gpu_frame", "#d978b7", WINDOWS, "Time the GPU was idle within each presented frame's GPU span"),
     MetricDefinition("gpu_latency", "GPU Latency", "ms", "gpu_frame", "#6f82e8", WINDOWS, "Time from CPU frame start until GPU work began"),
-    MetricDefinition("app_cpu", "App CPU Usage", "%", "cpu", "#4d91ff", IMPLEMENTED, "Target-process CPU normalized to whole-device capacity (100% means all logical cores)"),
+    MetricDefinition("app_cpu", "AppCPU", "%", "cpu", "#4d91ff", IMPLEMENTED, "Target-process CPU normalized to whole-device capacity (100% means all logical cores)"),
     MetricDefinition("app_user_cpu", "App User CPU", "%", "cpu", "#69a9ff", WINDOWS, "Target-process CPU time spent in user mode, normalized to whole-PC capacity"),
     MetricDefinition("app_kernel_cpu", "App Kernel CPU", "%", "cpu", "#8579e8", WINDOWS, "Target-process CPU time spent in kernel mode, normalized to whole-PC capacity"),
-    MetricDefinition("total_cpu", "Total CPU Usage", "%", "cpu", "#42c477", IMPLEMENTED, "Overall device CPU utilization"),
+    MetricDefinition("total_cpu", "TotalCPU", "%", "cpu", "#42c477", IMPLEMENTED, "Overall device CPU utilization"),
+    MetricDefinition("system_cpu_utility", "CPU Utility", "%", "system_cpu_utility", "#6fa4ee", WINDOWS,
+                     "System processor utility relative to nominal capacity. Turbo can exceed 100%.",
+                     "Requires the Windows Processor Information performance counter"),
     MetricDefinition("system_cpu_user", "CPU 用户态", "%", "system_cpu", "#6fa4ee", WINDOWS, "整机在用户态执行的 CPU 时间占全逻辑核容量的比例。"),
     MetricDefinition("system_cpu_kernel", "CPU 内核态", "%", "system_cpu", "#a683dd", WINDOWS, "整机在内核态执行的 CPU 时间占比，含中断与延迟过程调用（DPC）。"),
-    MetricDefinition("cpu_frequency", "CPU Clock", "MHz", "cpu_core_clock", "#f6c445", ANDROID, "Average clock frequency of online CPU cores"),
+    MetricDefinition("cpu_frequency", "CPU Clock", "MHz", "cpu_core_clock", "#f6c445", WINDOWS | ANDROID, "Mean clock frequency of the logical processors with readable values"),
     MetricDefinition("cpu_online_cores", "CPU Online Cores", "count", "cpu_health", "#5fc98b", ANDROID, "Number of CPU cores currently online"),
     MetricDefinition("cpu_throttling", "CPU Throttling", "%", "cpu_health", "#e56c62", ANDROID, "Average frequency reduction relative to each core maximum"),
     MetricDefinition("memory", "PSS Memory", "MB", "memory", "#77c043", WINDOWS | ANDROID, "Android PSS or Windows process working set"),
-    MetricDefinition("ios_physical_footprint", "Physical Footprint", "MB", "memory", "#77c043", IOS, "Physical memory footprint attributed to the iOS target app"),
+    MetricDefinition("ios_physical_footprint", "Memory (Footprint)", "MB", "memory", "#77c043", IOS, "Physical memory footprint attributed to the iOS target app"),
     MetricDefinition("private_memory", "Private Memory", "MB", "memory", "#36b8a5", WINDOWS, "Memory private to the target process"),
     MetricDefinition("virtual_memory", "Commit Size", "MB", "memory", "#5f8ee4", WINDOWS, "Committed private virtual memory (Windows PagefileUsage)"),
-    MetricDefinition("available_memory", "Available Memory", "MB", "memory", "#e0a83d", WINDOWS, "Available system physical memory"),
+    MetricDefinition("available_memory", "Available Memory", "MB", "memory", "#e0a83d", WINDOWS | ANDROID, "Available system physical memory"),
+    MetricDefinition("windows_virtual_bytes", "Virtual Bytes", "MB", "virtual_memory", "#5f8ee4", WINDOWS,
+                     "Target process virtual address space size from Windows performance counters"),
+    MetricDefinition("windows_private_working_set", "Private Working Set", "MB", "memory", "#6f83d8", WINDOWS,
+                     "Target process private resident memory from Windows performance counters"),
     MetricDefinition("system_memory_used", "已用物理内存", "MB", "system_memory", "#32a59c", WINDOWS, "整机物理内存总量减去 Windows 报告的可用内存。"),
     MetricDefinition("system_commit_memory", "已提交内存", "MB", "system_memory_commit", "#657de2", WINDOWS, "Windows 当前的系统提交量，包含需由内存或分页文件支持的分配。"),
     MetricDefinition("system_commit_limit", "提交上限", "MB", "system_memory_commit", "#e29647", WINDOWS, "Windows 当前的提交内存上限，可能随分页文件大小变化。"),
@@ -57,6 +69,12 @@ METRICS: tuple[MetricDefinition, ...] = (
     MetricDefinition("native_heap", "Native Heap PSS", "MB", "memory", "#52b7d8", ANDROID, "Android native heap proportional set size"),
     MetricDefinition("graphics_memory", "Graphics PSS", "MB", "memory", "#ef865d", ANDROID, "Android graphics proportional set size"),
     MetricDefinition("swap_memory", "Swap PSS", "MB", "memory", "#8d82de", ANDROID, "Swap proportional set size of the target app"),
+    MetricDefinition("android_virtual_memory", "Virtual Memory (VSS)", "MB", "virtual_memory", "#5f8ee4", ANDROID,
+                     "Target PID virtual address space from VmSize"),
+    MetricDefinition("android_private_dirty", "Private Dirty", "MB", "memory_detail", "#f0937c", ANDROID,
+                     "Target PID private dirty pages from dumpsys meminfo"),
+    MetricDefinition("android_private_clean", "Private Clean", "MB", "memory_detail", "#95c5a1", ANDROID,
+                     "Target PID private clean pages from dumpsys meminfo"),
     MetricDefinition("app_rss", "App RSS", "MB", "memory", "#4cb5d5", MOBILE, "Resident physical memory of the target process"),
     MetricDefinition("ios_private_memory", "Private Resident Memory", "MB", "memory", "#36b8a5", IOS, "Private resident memory of the iOS target process"),
     MetricDefinition("ios_compressed_memory", "Compressed Memory", "MB", "memory", "#796ee6", IOS, "Compressed memory attributed to the iOS target process"),
@@ -71,18 +89,26 @@ METRICS: tuple[MetricDefinition, ...] = (
     MetricDefinition("ios_gpu_tiler", "GPU Tiler Utilization", "%", "gpu", "#8a72e8", IOS, "iOS graphics tiler utilization"),
     MetricDefinition("ios_gpu_allocated_memory", "GPU Allocated Memory", "MB", "gpu", "#43bfd0", IOS, "System memory allocated by the iOS graphics driver"),
     MetricDefinition("ios_gpu_in_use_memory", "GPU In-use Memory", "MB", "gpu", "#53a9db", IOS, "System graphics memory currently in use"),
-    MetricDefinition("gpu_frequency", "GPU Clock", "MHz", "gpu_clock", "#e968a7", ANDROID, "Current GPU clock frequency", "Requires access to device sysfs counters"),
+    MetricDefinition("gpu_frequency", "GPU Frequency", "MHz", "gpu_clock", "#e968a7", ANDROID, "Current GPU clock frequency", "Requires access to device sysfs counters"),
     MetricDefinition("gpu_max_frequency", "GPU Max Clock", "MHz", "gpu_clock", "#f2aa55", ANDROID, "Maximum GPU clock exposed by the device"),
     MetricDefinition("gpu_clock_load", "GPU Clock Load", "%", "gpu", "#776ee8", ANDROID, "Current GPU clock as a percentage of maximum clock"),
     MetricDefinition("gpu_busy_time", "GPU Busy Time", "ms", "gpu_busy", "#43bfd0", ANDROID, "Estimated GPU busy time during the current sampling interval"),
     MetricDefinition("gpu_temperature", "GPU Temperature", "°C", "thermal", "#ef7154", ANDROID, "GPU thermal-zone temperature", "Requires access to GPU thermal nodes"),
+    MetricDefinition("npu_temperature", "NPU Temperature", "°C", "thermal", "#c78af0", ANDROID,
+                     "Highest readable temperature among explicitly named NPU thermal zones"),
+    MetricDefinition("thermal_status", "Thermal Status", "level", "thermal_status", "#df845f", ANDROID,
+                     "Android thermal service severity from 0 (none) to 6 (shutdown)"),
+    MetricDefinition("screen_brightness", "Screen Brightness", "level", "screen_brightness", "#f5ba54", ANDROID,
+                     "Raw Android screen_brightness setting, with a device-dependent scale"),
+    MetricDefinition("screen_refresh_rate", "Screen Refresh Rate", "Hz", "screen_refresh_rate", "#3bb6de", ANDROID,
+                     "Refresh rate of the active display mode reported by Android"),
     MetricDefinition("app_gpu_memory", "App GPU Memory", "MB", "memory", "#53a9db", ANDROID, "Graphics PSS attributed to the target application"),
     MetricDefinition("gpu_memory", "App Dedicated GPU Memory", "MB", "gpu_memory", "#41b8d5", WINDOWS, "Dedicated GPU memory used by the target process", "Requires Windows GPU Process Memory performance counters"),
     MetricDefinition("shared_gpu_memory", "App Shared GPU Memory", "MB", "gpu_memory", "#53a9db", WINDOWS, "Shared system memory used by the target process for graphics", "Requires Windows GPU Process Memory performance counters"),
     MetricDefinition("system_gpu_dedicated_memory", "专用显存用量", "MB", "system_gpu_memory", "#459ad5", WINDOWS, "各可读显卡报告的专用显存用量之和。", "需要 Windows GPU Adapter Memory 计数器"),
     MetricDefinition("system_gpu_shared_memory", "共享显存用量", "MB", "system_gpu_memory", "#58ad9d", WINDOWS, "各可读显卡占用的共享系统内存之和。", "需要 Windows GPU Adapter Memory 计数器"),
-    MetricDefinition("temperature", "Battery Temperature", "°C", "thermal", "#ffb52e", MOBILE, "Device battery temperature"),
-    MetricDefinition("cpu_temperature", "CPU Temperature", "°C", "thermal", "#ff684f", ANDROID, "CPU thermal-zone temperature", "Requires access to device thermal nodes"),
+    MetricDefinition("temperature", "BTemp", "°C", "thermal", "#ffb52e", MOBILE, "Device battery temperature"),
+    MetricDefinition("cpu_temperature", "CTemp", "°C", "thermal", "#ff684f", ANDROID, "CPU thermal-zone temperature", "Requires access to device thermal nodes"),
     MetricDefinition("power", "Battery Power", "W", "power", "#e65c4f", MOBILE, "Instantaneous battery power estimated from current and voltage"),
     MetricDefinition("battery_level", "Battery Level", "%", "power", "#63c766", MOBILE, "Remaining battery percentage"),
     MetricDefinition("battery_current", "Battery Current", "mA", "power", "#45a7e8", MOBILE, "Instantaneous battery current"),
@@ -93,20 +119,22 @@ METRICS: tuple[MetricDefinition, ...] = (
     MetricDefinition("disk_write", "Disk Write", "KB/s", "io", "#ee8b55", WINDOWS | IOS, "Disk write throughput of the target process"),
     MetricDefinition("disk_read_iops", "Read IOPS", "ops/s", "io_ops", "#64c5ec", WINDOWS, "Read operations issued by the target process per second"),
     MetricDefinition("disk_write_iops", "Write IOPS", "ops/s", "io_ops", "#f0a16d", WINDOWS, "Write operations issued by the target process per second"),
+    MetricDefinition("disk_queue_length", "Disk Queue Length", "count", "disk_queue_length", "#72a9ef", WINDOWS,
+                     "Current outstanding requests across all physical disks"),
     MetricDefinition("page_faults", "Page Faults", "faults/s", "memory_pressure", "#ef7154", WINDOWS, "Target-process page-fault rate"),
     MetricDefinition("thread_count", "Thread Count", "count", "process", "#8ccf56", WINDOWS, "Number of threads in the target process"),
     MetricDefinition("handle_count", "Handle Count", "count", "process", "#d66ad2", WINDOWS, "Number of Windows handles opened by the target process"),
     MetricDefinition("app_threads", "App Threads", "count", "process", "#79c657", MOBILE, "Thread count of the target mobile process"),
     MetricDefinition("ios_mach_ports", "Mach Ports", "count", "process", "#d66ad2", IOS, "Mach ports opened by the iOS target process"),
-    MetricDefinition("ios_context_switches", "Context Switches", "count/s", "process", "#e0a83d", IOS, "Context-switch rate of the iOS target process"),
-    MetricDefinition("ios_interrupt_wakeups", "Interrupt Wakeups", "count/s", "process", "#ef865d", IOS, "Interrupt wakeup rate of the iOS target process"),
+    MetricDefinition("ios_context_switches", "CSwitch", "count/s", "process", "#e0a83d", IOS, "Context-switch rate of the iOS target process"),
+    MetricDefinition("ios_interrupt_wakeups", "Wakeups (Interrupt)", "count/s", "process", "#ef865d", IOS, "Interrupt wakeup rate of the iOS target process"),
 ) + tuple(
     MetricDefinition(f"cpu_core_{core}_usage", f"CPU {core} Usage", "%", "cpu_core_usage", _CORE_COLORS[core % len(_CORE_COLORS)],
                      IMPLEMENTED, f"Utilization of logical CPU core {core}")
     for core in range(32)
 ) + tuple(
     MetricDefinition(f"cpu_core_{core}_clock", f"CPU {core} Clock", "MHz", "cpu_core_clock", _CORE_COLORS[(core + 3) % len(_CORE_COLORS)],
-                     ANDROID, f"Current clock frequency of Android CPU core {core}", "Requires access to CPU frequency sysfs nodes")
+                     WINDOWS | ANDROID, f"Current clock frequency of logical CPU {core}", "Requires a readable OS frequency counter")
     for core in range(32)
 )
 
@@ -116,8 +144,10 @@ METRIC_BY_KEY = {metric.key: metric for metric in METRICS}
 # reports must show the name the platform itself uses, not a generic one.
 _PLATFORM_TITLES: dict[Platform, dict[str, str]] = {
     Platform.WINDOWS: {
-        "total_cpu": "整机 CPU 使用率",
-        "available_memory": "可用物理内存",
+        "fps": "FPS (App Present)",
+        "frame_time": "App Present Interval",
+        "app_user_cpu": "AppCPU (User)",
+        "app_kernel_cpu": "AppCPU (Kernel)",
         "memory": "Working Set",
         "private_memory": "Private Bytes",
         "virtual_memory": "Commit Size",
@@ -128,32 +158,29 @@ _PLATFORM_TITLES: dict[Platform, dict[str, str]] = {
         "memory": "PSS Memory",
         "network_send": "Device Network Send",
         "network_recv": "Device Network Receive",
-        "fps": "App Layer FPS", "frame_time": "Frame Time (Sampled / Fallback)",
+        "frame_time": "Frame Time (Render / Estimate)",
         "frame_time_p95": "Frame Time P95 (Sampled)", "frame_time_p99": "Frame Time P99 (Sampled)",
-        "jank": "Jank (33.34, 50.01] ms", "big_jank": "Big Jank >50.01 ms",
-        "small_jank": "Small Jank (16.67, 33.34] ms", "jank_rate": "Jank Rate (>33.34 ms)",
-        "dropped_frames": "Dropped Frames (Budget Estimate)", "app_cpu": "App CPU (Normalized)", "total_cpu": "System CPU",
-        "gpu": "Device GPU", "app_gpu_memory": "App Graphics Memory (Fallback)",
+        "jank_rate": "Jank Rate (>33.34 ms)",
+        "dropped_frames": "Dropped Frames (Budget Estimate)",
+        "gpu": "GPU Usage (Device)", "app_gpu_memory": "App Graphics Memory (Fallback)",
         "cpu_throttling": "CPU Frequency Reduction", "cpu_online_cores": "Online CPU Cores",
         "gpu_clock_load": "GPU Clock Ratio", "gpu_busy_time": "GPU Busy Time (Estimated)",
         "memory_growth": "PSS Growth", "app_threads": "App Threads",
         "power": "Battery Power (Estimated)", "battery_current": "Battery Current (Absolute)",
     },
     Platform.IOS: {
-        "fps": "Device FPS", "frame_time": "Frame Time (Estimated, 1000/FPS)",
-        "app_cpu": "App CPU (Normalized)", "total_cpu": "System CPU",
-        "ios_physical_footprint": "Physical Footprint", "app_rss": "App RSS",
+        "fps": "FPS (Device)", "frame_time": "Frame Time (Estimated, 1000/FPS)",
+        "app_rss": "Real Memory (RSS)",
         "ios_private_memory": "Private Resident Memory", "ios_compressed_memory": "Compressed Memory",
-        "ios_virtual_memory": "Virtual Address Space", "gpu": "Device GPU",
-        "ios_gpu_renderer": "Device GPU Renderer", "ios_gpu_tiler": "Device GPU Tiler",
+        "ios_virtual_memory": "Virtual Memory", "gpu": "GPU Utilization (Device)",
+        "ios_gpu_renderer": "GPU Utilization (Render)", "ios_gpu_tiler": "GPU Utilization (Tiler)",
         "ios_gpu_allocated_memory": "Device Graphics Allocated Memory", "ios_gpu_in_use_memory": "Device Graphics In-use Memory",
         "network_send": "System Network Send", "network_recv": "System Network Receive",
         "disk_read": "App Disk Read", "disk_write": "App Disk Write",
-        "power": "Battery Power (Estimated)", "temperature": "Battery Temperature",
+        "power": "Battery Power (Estimated)",
         "battery_level": "Battery Level", "battery_current": "Battery Current (Absolute)",
         "battery_voltage": "Battery Voltage", "app_threads": "App Threads",
-        "ios_mach_ports": "Mach Ports", "ios_context_switches": "App Context Switches",
-        "ios_interrupt_wakeups": "App Interrupt Wakeups",
+        "ios_mach_ports": "Mach Ports",
     },
 }
 
@@ -229,6 +256,13 @@ IOS_METRIC_NOTES = {
 
 
 def platform_metric_note(key: str, platform: Platform) -> str:
+    if key == "display_frame_time" or key in DISPLAY_JANK_METRICS:
+        source = {
+            Platform.WINDOWS: "PresentMon 显示时间。只有跟踪显示事件的采集源能出数。",
+            Platform.ANDROID: "目标 SurfaceFlinger 图层实际呈现时间戳的相邻间隔。",
+            Platform.IOS: "CoreProfile 逐帧间隔，按目标应用活动状态筛选，范围为设备 CoreAnimation。",
+        }[platform]
+        return source + (DISPLAY_JANK_DESCRIPTION if key in DISPLAY_JANK_METRICS else "曲线显示每个采样窗口的平均间隔。")
     if key in JANK_METRICS:
         source = {Platform.WINDOWS: 'Windows 真实逐帧呈现间隔（PresentMon / DXGI ETW）',
                   Platform.ANDROID: '目标 SurfaceFlinger 图层的实际呈现间隔',
@@ -248,11 +282,8 @@ def platform_metric_note(key: str, platform: Platform) -> str:
     return definition.description if definition else ""
 
 
-def platform_metric_title(key: str, platform: Platform) -> str:
+def platform_metric_title(key: str, platform: Platform | None) -> str:
     """Metric label as the given platform reports it."""
-    if key in {'jank', 'big_jank', 'small_jank'}:
-        return {'jank': 'Slow Frames (33.34–50.01 ms)', 'big_jank': 'Slow Frames (>50.01 ms)',
-                'small_jank': 'Slow Frames (16.67–33.34 ms)'}[key]
     override = _PLATFORM_TITLES.get(platform, {}).get(key)
     if override:
         return override
