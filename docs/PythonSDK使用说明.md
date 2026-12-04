@@ -1,4 +1,4 @@
-# PerfZY Python SDK 0.3.0
+# PerfZY Python SDK 0.4.0
 
 将采集嵌入现有 Python / pytest 测试脚本，无需启动 PerfZY 图形界面。当前 SDK 在 **Windows x64 主机**上运行，可采集 Windows、Android 和 iOS 目标。要求 Python 3.11 或更新版本；SDK 不要求安装 PySide6。
 
@@ -7,7 +7,7 @@
 解压 SDK 压缩包，在解压目录打开终端。请用**实际运行测试脚本的 Python**执行安装：
 
 ```powershell
-python -m pip install .\perfzy_local-0.3.0-py3-none-win_amd64.whl
+python -m pip install .\perfzy_local-0.4.0-py3-none-win_amd64.whl
 python -c "import perfzy; print(perfzy.__version__, perfzy.__file__)"
 ```
 
