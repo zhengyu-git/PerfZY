@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict');
+const {endpoint,summarize,messagesFor,cleanExport,readResponse}=require('../../assets/report_ai.js');
+const report={name:'test',measurement:{platform:'ios'},device:{model:'Phone',serial:'not-sent'},target:{label:'App'},metrics:{fps:{title:'FPS',unit:'FPS'},cpu:{unit:'%'}},samples:[{elapsed:0,fps:60,cpu:null},{elapsed:1,fps:0,cpu:NaN},{elapsed:2,fps:30,cpu:undefined}],screenshots:[]};
+const summary=summarize(report,report.samples,'full');
+assert.equal(summary.metrics.fps.mean,30);
+assert.equal(summary.metrics.fps.min,0);
+assert.equal(summary.metrics.fps.p95,60);
+assert.equal(summary.metrics.fps.count,3);
+assert.ok(!summary.metrics.cpu);
+assert.equal(summary.evidence[0].time,1);
+assert.ok(!summary.device.serial);
+assert.equal(summarize(report,report.samples.slice(1),'selection').metrics.fps.mean,15);
+assert.equal(endpoint('https://example.test/v1/'),'https://example.test/v1/chat/completions');
+assert.equal(endpoint('http://localhost:1234/v1/chat/completions'),'http://localhost:1234/v1/chat/completions');
+for(const bad of ['http://remote.example/v1','https://u:secret@example.test','https://example.test/?key=secret','file:///C:/data'])assert.throws(()=>endpoint(bad));
+assert.equal(typeof messagesFor(summary,[])[1].content,'string');
+const vision=messagesFor(summary,[{elapsed:1,image:'data:image/jpeg;base64,AAAA'}]);
+assert.equal(vision[1].content.at(-1).type,'image_url');
+let removed=0;cleanExport({querySelectorAll:selector=>{assert.equal(selector,'[data-report-ai-runtime]');return[{remove:()=>removed++},{remove:()=>removed++}]}});assert.equal(removed,2);
+(async()=>{
+ assert.equal(await readResponse(new Response(JSON.stringify({choices:[{message:{content:'E1'}}]}))),'E1');
+ await assert.rejects(()=>readResponse(new Response('secret',{status:401})),/HTTP 401/);
+ await assert.rejects(()=>readResponse(new Response('{broken')),/JSON/);
+ await assert.rejects(()=>readResponse(new Response(JSON.stringify({choices:[]}))),/未返回文字/);
+ await assert.rejects(()=>readResponse(new Response('x'.repeat(2*1024*1024+1))),/2 MB/);
+ console.log('report AI checks passed');
+})().catch(error=>{console.error(error);process.exitCode=1});

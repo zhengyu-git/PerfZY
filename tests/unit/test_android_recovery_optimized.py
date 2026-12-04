@@ -2,7 +2,7 @@
 
 import pytest
 
-from test_android_collector import MEMINFO, NET_DEV, TOP, make_collector
+from test_android_collector import MEMINFO, NET_DEV, PID, TOP, make_collector
 from test_android_proc_cpu import snapshot
 
 
@@ -96,7 +96,7 @@ def test_memory_growth_baseline_restarts_with_new_process():
     collector = make_collector(responses, {"memory_growth"})
     assert collector.sample(1).values["memory_growth"] == 0
     assert collector._baseline_pss_mb is None
-    responses["dumpsys meminfo"] = MEMINFO.replace("TOTAL   614400", "TOTAL   716800")
+    responses["dumpsys meminfo"] = MEMINFO.replace(f"pid {PID}", "pid 5678").replace("TOTAL   614400", "TOTAL   716800")
     assert collector.sample(2).values["memory_growth"] == 0
 
 

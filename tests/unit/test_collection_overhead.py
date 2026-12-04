@@ -55,21 +55,23 @@ def test_windows_deselecting_frames_stops_etw(monkeypatch):
     assert collector._present_rows.empty()
 
 
-def test_windows_gpu_timing_downgrades_when_deselected(monkeypatch):
+def test_windows_keeps_frame_source_when_gpu_timing_is_deselected(monkeypatch):
     from test_windows_collector import FakeProcess, FakePresentMon
     collector = WindowsCollector()
     collector._process = FakeProcess()
     old = FakePresentMon()
     collector._presentmon = old
     collector._presentmon_tracks_gpu = True
+    collector._presentmon_tracks_display = True
     collector._enabled = frozenset({"fps"})
     commands = []
     monkeypatch.setattr(collector, "_presentmon_path", lambda: "PresentMon.exe")
     monkeypatch.setattr(collector, "_stop_stale_etw_sessions", lambda: None)
     monkeypatch.setattr("perfzy.collectors.windows.subprocess.Popen", lambda command, **kwargs: commands.append(command) or FakePresentMon())
     collector._ensure_presentmon()
-    assert old.terminated
-    assert "--no_track_gpu" in commands[0]
+    assert collector._presentmon is old
+    assert not old.terminated
+    assert not commands
 
 
 def test_ios_battery_reuses_session_and_closes_on_cancellation(monkeypatch):

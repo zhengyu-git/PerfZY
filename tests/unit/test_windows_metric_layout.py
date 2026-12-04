@@ -59,10 +59,10 @@ def test_windows_charts_have_one_scope_and_one_unit():
     assert len(seen) == len(set(seen))
     rows = {row['key']: row for row in catalog}
     assert rows['cpu']['metricKeys'] == ['app_cpu']
-    assert rows['memory']['metricKeys'] == ['memory', 'private_memory']
+    assert rows['memory']['metricKeys'] == ['memory', 'private_memory', 'windows_private_working_set']
     assert rows['system_memory']['tier'] == rows['network']['tier'] == 'system'
     assert rows['cpu_detail']['tier'] == 'advanced'
-    assert {row['key'] for row in catalog if row['tier'] == 'basic'} == set(WINDOWS_VISIBLE_CHARTS) | {'jank_events'}
+    assert {row['key'] for row in catalog if row['tier'] == 'basic'} == set(WINDOWS_VISIBLE_CHARTS) | {'jank_events', 'display_jank'}
 
 
 def test_saved_windows_metrics_use_new_groups_without_changing_mobile():
