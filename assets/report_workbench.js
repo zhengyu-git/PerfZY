@@ -4,8 +4,6 @@
   const make=(tag,cls,html='')=>{const node=document.createElement(tag);node.className=cls;node.innerHTML=html;return node};
   const paths={overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',fps:'M3 15h3l3-8 5 13 3-10h4',frame:'M4 18V9m5 9V5m5 13v-7m5 7V3',cpu:'M7 7h10v10H7zM9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m-4 6h4m14-6h4m-4 6h4',memory:'M3 7h18v10H3zM7 10v4m4-4v4m4-4v4M6 17v3m4-3v3m4-3v3m4-3v3',gpu:'M3 6h18v12H3zM7 18v3M8 10h8v4H8zM1 9h2m-2 5h2',io:'M4 5h16v14H4zM7 9h10M7 13h6m3 2h1',scenes:'M4 4h16v16H4zM4 10h16M10 10v10',notes:'M5 3h14v18H5zM8 7h8M8 11h8m-8 4h5',scope:'M4 8V4h4m8 0h4v4M4 16v4h4m8 0h4v-4M8 12h8',menu:'M4 6h16M4 12h16M4 18h16'};
   Object.assign(paths,{up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6',close:'m6 6 12 12M18 6 6 18',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v.1M11 11h1v6h1',sidebar:'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM10 4v16'});
-  paths.timeline='M3 12h18M6 9v6m6-8v10m6-8v6';
-  paths.point='M12 21s5-5 5-10a5 5 0 1 0-10 0c0 5 5 10 5 10zM12 11h.01';
   const icon=key=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]||paths.frame}"/></svg>`;
   const labels={overview:'报告概览',fps:'应用帧率',jank_events:'卡顿事件',frame_latency:'帧耗时分位值',frame_quality:'慢帧占比',cpu:'应用 CPU',cpu_core_usage:'各核 CPU 使用率',cpu_core_clock:'CPU 核心频率',cpu_health:'在线 CPU 核心',memory:'应用内存',gpu_busy:'GPU 忙碌耗时（估算）',thermal:'设备温度',network:'设备网络（共享）',process:'应用线程',stutter:'慢帧统计',system_cpu:'系统 CPU',system_memory:'整机物理内存',system_memory_commit:'整机提交内存',system_gpu:'整机 GPU',system_gpu_memory:'整机显存',memory_detail:'内存分类 / 交换',battery_level:'电池电量',battery_voltage:'电池电压',memory_resident:'驻留 / 独占内存',memory_growth:'内存增长',android_graphics_memory:'图形内存（回退）',cpu_frequency_ratio:'CPU 降频',io:'磁盘读写',scenes:'场景对比'};
   const groupLabel=group=>{
@@ -15,54 +13,18 @@
     if(group.key==='display_drops')return /budget|estimate/i.test(group.title)?'掉帧（估算）':'显示丢帧';
     return labels[group.key]||group.title||group.key;
   };
-  document.body.classList.add('report-workbench');
-
-  if(!find('studioSidebar')){
-    const sidebar=make('aside','studio-sidebar');sidebar.id='studioSidebar';sidebar.setAttribute('aria-label','报告目录');
-    const brand=make('div','studio-brand','<div><b>PerfZY</b><small>采集报告</small></div>');
-    const nav=make('nav','studio-nav','<div class="studio-nav-label">报告内容</div>');nav.append(find('metricTabs'));
-    const extra=make('div','studio-nav-extra');extra.id='studioExtraNav';
-    sidebar.append(brand,extra,nav,make('div','studio-side-foot','<span class="studio-dot"></span><b>单文件 · 本地离线</b><br>性能采集与记录'));
-    document.body.prepend(sidebar);
-
-    const top=document.querySelector('.topbar');
-    const navToggle=make('button','studio-nav-toggle',icon('sidebar'));navToggle.id='studioNavToggle';navToggle.title='收起目录';navToggle.setAttribute('aria-label','收起目录');
-    top.prepend(navToggle,make('div','studio-caption','<span class="studio-crumb">报告</span><span class="path-divider">/</span><span>采集报告</span>'));
-    const actions=document.querySelector('.top-actions'),more=make('details','studio-more','<summary class="top-pill" aria-label="更多报告操作">更多 ···</summary><div class="studio-more-menu"></div>');more.id='studioMore';
-    const menu=more.querySelector('.studio-more-menu');
-    for(const node of [...actions.querySelectorAll('[data-rename-report],#saveEditedButton,#csvButton,#printButton')])menu.append(node);
-    const extraRename=document.querySelector('.case-title>[data-rename-report]');if(extraRename)extraRename.remove();
-    const themeToggle=make('button','top-pill');themeToggle.type='button';themeToggle.setAttribute('data-report-theme-toggle','');
-    actions.append(themeToggle,more);window.PerfZYReportTheme?.refreshButtons();
-    const exportButton=find('generateTestReportButton');if(exportButton)exportButton.textContent='导出报告';
-    const shots=find('topShotButton');if(shots){shots.classList.remove('hidden');shots.textContent='截图回放';if(!R.screenshots.length){shots.disabled=true;shots.title='这份源报告未包含截图'}}
-    const scope=document.querySelector('.tabs');const bar=make('div','studio-scope-inner',icon('scope')+'<span class="studio-scope-label">统计范围</span>');
-    bar.append(find('summaryScopeText'),find('rangeCurrent'),find('statisticsCurrent'),find('clearStatistics'),find('overviewReset'));scope.replaceChildren(bar);
-    find('overviewReset').textContent='恢复全程';
-
-    const sceneSection=make('section','paper chart-section','<div class="section-head"><span class="section-accent"></span><span class="section-title">场景对比</span><span class="section-sub">勾选场景同步筛选曲线与统计</span></div>');sceneSection.id='section-scenes';sceneSection.append(find('sceneEditor'));document.querySelector('main.page').prepend(sceneSection);
-  }
-
-  const overview=document.querySelector('#section-overview .overview-content');
-  const secondary=overview.querySelector('.studio-secondary-controls')||make('div','studio-secondary-controls');
-  const timeline=secondary.querySelector('.studio-timeline')||make('div','studio-timeline');
-  const extrema=secondary.querySelector('.studio-extremes')||make('details','studio-extremes');
-  const timelineHeading=make('div','studio-review-heading',`${icon('timeline')}<b>显示时间轴</b><span>拖动两端调整图表显示范围</span>`);
-  timelineHeading.title='调整显示范围时会退出场景筛选并清除统计框选';
-  timeline.replaceChildren(timelineHeading,find('globalRange'));
-  const extremaHeading=make('summary','studio-review-heading',`${icon('point')}<b>关键时间点</b><span>整次采集</span>${icon('down')}`);
-  extrema.replaceChildren(extremaHeading,find('extremePoints'),find('extremeNotice'));
-  secondary.replaceChildren(timeline,extrema);
-  overview.prepend(find('overviewKpis'));
-  overview.append(secondary);
-  document.querySelector('.chart-view-toolbar b').textContent='指标趋势';
+  if(innerWidth<1100)document.body.classList.add('studio-rail-collapsed');
+  prepareChartLayout();
+  loadSegmentEdits();
+  rebuildSelectedSegmentRanges();
+  buildOverview();
+  find('expandAllCharts').onclick=()=>applyCompactCharts(false);
+  find('compactCharts').onclick=()=>applyCompactCharts(true);
+  window.PerfZYReportTheme?.refreshButtons();
 
   const sourceScopePreview=updateReportScopePreview;
   updateReportScopePreview=function(){sourceScopePreview();if(statStart!==null&&statEnd!==null)find('reportScopePreview').textContent+='。注意：框选仅用于页面统计，导出仍使用上述场景或显示区间。'};
-  const menuSub=document.querySelector('.report-menu-sub');if(menuSub)menuSub.textContent='导出所选场景；未选场景时导出显示时间轴范围。曲线框选仅影响页面统计，不改变导出范围。';
   const reportHealth=find('reportHealth');
-  const healthFacts=make('div','studio-health-facts');
-  for(const number of reportHealth.querySelectorAll('.health-number'))healthFacts.append(number.parentElement);
   const quality=R.quality||{};
   const qualityRows=Object.values(quality.metrics||{});
   const missingCount=(R.missing_metrics||[]).length;
@@ -103,12 +65,7 @@
     captureDetails.hidden=!captureDetails.hidden;
     captureToggle.setAttribute('aria-expanded',String(!captureDetails.hidden));
   });
-  reportHealth.append(healthFacts,captureToggle,captureDetails);
-  const sceneHint=find('sceneEditorHint');
-  if(sceneHint&&!sceneHint.closest('.studio-scene-help')){
-    const help=make('details','studio-scene-help',`<summary>${icon('info')}<span>场景选择与统计说明</span></summary>`);
-    sceneHint.before(help);help.append(sceneHint);
-  }
+  reportHealth.append(captureToggle,captureDetails);
   // Change labels only; keep the existing scene populations and statistics.
   const sceneMetricLabels={fps:'平均 FPS',fps_1_low:'1% Low FPS',fps_0_1_low:'0.1% Low FPS',frame_time:'平均帧耗时',frame_time_p95:'P95 帧耗时',jank_rate:'慢帧占比',dropped_frame_rate:'掉帧占比',app_cpu:'应用 CPU',total_cpu:'系统 CPU',app_gpu_usage:'应用 GPU',private_memory:'私有内存',virtual_memory:'虚拟内存',available_memory:'可用内存',thread_count:'线程数',handle_count:'句柄数',app_rss:'应用 RSS',app_uss:'应用 USS',app_threads:'应用线程',app_gpu_memory:'图形内存（回退）',swap_memory:'交换 PSS'};
   const sourceBuildSceneTable=buildSegmentTable;
@@ -122,13 +79,6 @@
     });
   };
   buildSegmentTable();
-  const sceneHead=find('section-scenes').querySelector('.section-head'),sceneToolbar=find('sceneEditor').querySelector('.segment-toolbar');
-  sceneToolbar.classList.add('studio-scene-toolbar');sceneHead.append(sceneToolbar);
-  // Keep the actual scene table near the top as well as its pinned shortcut.
-  document.querySelector('main.page').prepend(find('section-scenes'));
-  const sessionCard=document.querySelector('.case-hero');sessionCard.classList.add('studio-session-card');sessionCard.append(find('reportHealth'));
-  const facts=[...sessionCard.querySelectorAll(':scope>.info-cell')];facts.forEach((cell,index)=>cell.classList.toggle('studio-last-fact',index===facts.length-1));
-  const platformTag=find('platformTag');if(platformTag){platformTag.textContent='';platformTag.hidden=true}
   const process=find('caseProcess'),identity=process.textContent||'';process.title=identity;process.setAttribute('aria-label','应用标识：'+identity);process.hidden=!identity.trim();process.replaceChildren();
   identity.split(':').forEach((part,index)=>{if(index)process.append(document.createTextNode(':'),document.createElement('wbr'));process.append(document.createTextNode(part))});
   const navIcon=key=>{
@@ -139,18 +89,13 @@
     if(family.startsWith('memory'))return 'memory';
     return key==='overview'||key==='fps'?key:'io';
   };
-  document.querySelectorAll('#metricTabs .tab').forEach(button=>{
-    const key=button.dataset.section,group=R.groups.find(group=>group.key===key),label=groupLabel(group)||labels[key]||button.textContent;button.title=group?.title||label;button.innerHTML=icon(navIcon(key))+`<span>${esc(label)}</span>`;
-  });
+  buildTabs(groupLabel,key=>icon(navIcon(key)));
   const extra=find('studioExtraNav');extra.replaceChildren();
-  // Keep the scene shortcut outside the scrolling metric directory, including
-  // when loading a saved copy of the already-rendered workbench.
-  find('studioSidebar').insertBefore(extra,document.querySelector('.studio-nav'));
-  for(const [key,label] of [['scenes','场景对比']]){
-    const target=find(key==='scenes'?'section-scenes':key);if(!target)continue;
-    const button=make('button','tab',icon(key==='scenes'?'scenes':'notes')+`<span>${label}</span>`);button.dataset.section=key;button.title=label;
-    button.onclick=()=>{setActiveTab(key);target.scrollIntoView({behavior:'smooth',block:'start'})};extra.append(button);
-  }
+  const scenesLink=make('button','tab',icon('scenes')+'<span>场景对比</span>');
+  scenesLink.dataset.section='scenes';
+  scenesLink.title='场景对比';
+  scenesLink.onclick=()=>{setActiveTab('scenes');find('section-scenes').scrollIntoView({behavior:'smooth',block:'start'})};
+  extra.append(scenesLink);
   const navToggle=find('studioNavToggle');navToggle.innerHTML=icon('sidebar');navToggle.type='button';navToggle.setAttribute('aria-controls','studioSidebar');
   const syncNavToggle=()=>{
     const expanded=!document.body.classList.contains('studio-rail-collapsed'),label=expanded?'收起目录':'展开目录';
@@ -166,7 +111,7 @@
     document.body.style.setProperty('--sidebar-expanded-width',sidebarWidth+'px');
     navResize.setAttribute('aria-valuemin',String(min));navResize.setAttribute('aria-valuemax',String(max));navResize.setAttribute('aria-valuenow',String(sidebarWidth));
     if(persist){sidebarPreferredWidth=sidebarWidth;try{localStorage.setItem(sidebarWidthKey,String(sidebarWidth))}catch(error){}}
-    schedule(false);
+    if(!document.documentElement.hasAttribute('data-report-loading'))schedule(false);
   };
   const endSidebarResize=()=>{
     if(!sidebarDrag)return;const pointerId=sidebarDrag.pointerId;sidebarDrag=null;document.body.classList.remove('studio-sidebar-resizing');
@@ -204,17 +149,12 @@
   };
   const sourceSetChartCollapsed=setChartCollapsed;
   setChartCollapsed=function(section,collapsed){sourceSetChartCollapsed(section,collapsed);refreshChartToggle(section)};
-  document.querySelectorAll('#chartSections>.chart-section').forEach((section,index)=>{
-    const group=R.groups[index],head=section.querySelector('.section-head'),sub=head.querySelector('.section-sub');
-    const title=head.querySelector('.section-title');title.textContent=groupLabel(group);title.title=group.title||title.textContent;
-    sub.textContent=group.keys.length+' 项指标';
-    const help=head.querySelector('.studio-help')||make('details','studio-help','<summary aria-label="图表操作说明"></summary><div>单击：锁定时间点<br>再次单击 / Esc：解除锁定<br>拖动框选：计算选区统计<br>底部滑块：调整显示范围<br>图例：隐藏或显示单项指标</div>');
-    help.querySelector('summary').innerHTML=icon('info');help.querySelector('summary').title='图表操作说明';
-    const legend=find('legend-'+index);if(legend){legend.classList.add('studio-chart-legend');head.after(legend)}
-    const toggle=head.querySelector('.collapse-toggle'),heading=head.querySelector('.studio-chart-title')||make('div','studio-chart-title'),actions=head.querySelector('.studio-chart-actions')||make('div','studio-chart-actions');
-    heading.replaceChildren(title,sub);actions.replaceChildren(help,toggle);head.replaceChildren(heading,actions);refreshChartToggle(section);
-    const body=section.querySelector('.chart-body');if(body){const summary=body.querySelector('.metric-summary');summary.setAttribute('aria-label','当前统计范围的指标摘要')}
-  });
+  buildCharts(groupLabel,icon('info'));
+  document.querySelectorAll('#chartSections>.chart-section').forEach(refreshChartToggle);
+  bindRanges();
+  buildLegends();
+  buildShots();
+  buildExtremePoints();
 
   // Resize the replay strip without changing screenshots, selected scenes or
   // recorded values. The splitter and thumbnails share the same measured size.
@@ -297,7 +237,6 @@
     }).join('');
     R.groups.forEach((group,index)=>{
       const host=find('summary-'+index);if(!host)return;
-      host.querySelectorAll('.metric-mini-name').forEach(node=>{node.textContent=node.textContent.replace(/^Avg\((.*)\)$/,'平均 · $1')});
       const method=host.querySelector('.fps-stat-method');
       if(method){const detail=make('details','studio-fps-method','<summary>统计口径</summary>');const copy=make('p','');copy.textContent=method.textContent;detail.append(copy);method.replaceWith(detail);}
     });
@@ -305,10 +244,9 @@
     find('summaryScopeText').textContent=framed?`框选统计 ${fmtTime(statStart)}—${fmtTime(statEnd)}${scenes.length?' · 与所选场景交集':''}`:scenes.length?`已选 ${scenes.length} 个场景 · ${fmtTime(filteredTimelineDuration())}`:`显示范围 ${fmtTime(left)}—${fmtTime(right)}`;
   }
   updateSummaries=function(rows){sourceUpdateSummaries(rows);renderWorkbenchSummary(rows)};
-  updateSummaries(statisticsRows());
   syncRanges();
-  const footer=document.querySelector('.footer');if(footer)footer.textContent='PerfZY · 单文件离线性能报告 · 数据保存在本机';
-  // Keep window scrolling and correct offsets; also include the relocated detail sections.
+  syncStatistics();
+  // Highlight the visible report section in the sidebar.
   let navFrame=0;
   const updateStudioNavigation=()=>{
     navFrame=0;const top=document.querySelector('.tabs').getBoundingClientRect().bottom;
@@ -319,11 +257,49 @@
   };
   const requestNavUpdate=()=>{if(!navFrame)navFrame=requestAnimationFrame(updateStudioNavigation)};
   window.addEventListener('scroll',requestNavUpdate,{passive:true});window.addEventListener('resize',requestNavUpdate);requestNavUpdate();
-  const redrawAppearance=()=>{buildLegends();updateSummaries(statisticsRows());schedule(true)};
+  const redrawAppearance=()=>{buildLegends();schedule(true)};
   document.addEventListener('perfzy:theme-change',redrawAppearance);
   window.addEventListener('beforeprint',()=>schedule(true));
   window.addEventListener('afterprint',()=>schedule(true));
-  if(innerWidth<1100)document.body.classList.add('studio-rail-collapsed');
   syncNavToggle();
-  schedule(false);
+  const networkEvents = R.weak_network?.events;
+  if (Array.isArray(networkEvents) && networkEvents.length) {
+    const panel = document.createElement('details');
+    panel.className = 'chart-section';
+    const summary = document.createElement('summary');
+    summary.textContent = '弱网测试记录';
+    panel.append(summary);
+    const scope = document.createElement('p');
+    scope.textContent = R.weak_network.scope || '';
+    panel.append(scope);
+    for (const event of networkEvents) {
+      const row = document.createElement('p');
+      const jump = document.createElement('button');
+      jump.textContent = Number(event.elapsed || 0).toFixed(1) + ' 秒';
+      jump.onclick = () => {
+        const start = Math.max(0, Number(event.elapsed || 0) - 2);
+        left = start;
+        right = Math.min(R.duration, start + 10);
+        syncRanges();
+        schedule(true);
+        document.getElementById('section-overview')?.scrollIntoView();
+      };
+      row.append(jump, document.createTextNode(' ' + (event.title || event.type) + ' ' + (event.message || '')));
+      if (event.profile) {
+        const params = document.createElement('small');
+        params.textContent = event.profile.native_id ? ' · 设备预设 ' + event.profile.native_id :
+          ['up', 'down'].map(side => {
+            const p = event.profile[side] || {};
+            return (side === 'up' ? '上行 ' : '下行 ') + p.delay_ms + '±' + p.jitter_ms + ' ms，丢包 ' + p.loss_percent + '%，' + (p.rate_kbps ? p.rate_kbps + ' Kbps' : '不限速');
+          }).join(' / ');
+        row.append(params);
+      }
+      panel.append(row);
+    }
+    document.querySelector('main')?.append(panel);
+  }
+  drawAll(true);
+  observeChartVisibility();
+  window.addEventListener("resize",()=>schedule(false));
+  document.documentElement.removeAttribute('data-report-loading');
 })();

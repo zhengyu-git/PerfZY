@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WindowsPerformanceRecorder Version="1.0">
+  <Profiles>
+    <SystemCollector Id="PerfZYKernel" Name="PerfZY Kernel">
+      <BufferSize Value="256" />
+      <Buffers Value="128" />
+    </SystemCollector>
+    <EventCollector Id="PerfZYGraphics" Name="PerfZY Graphics">
+      <BufferSize Value="256" />
+      <Buffers Value="128" />
+    </EventCollector>
+    <SystemProvider Id="PerfZYCPUEvents">
+      <Keywords>
+        <Keyword Value="CpuConfig" />
+        <Keyword Value="ProcessThread" />
+        <Keyword Value="Loader" />
+        <Keyword Value="CSwitch" />
+        <Keyword Value="ReadyThread" />
+        <Keyword Value="SampledProfile" />
+      </Keywords>
+      <Stacks>
+        <Stack Value="SampledProfile" />
+      </Stacks>
+    </SystemProvider>
+    <EventProvider Id="PerfZYDxgKrnl" Name="802ec45a-1e99-4b83-9920-87c98277ba9d" Level="5">
+      <Keywords>
+        <Keyword Value="0x277" />
+      </Keywords>
+      <CaptureStateOnStart Timeout="3">
+        <Keyword Value="0x277" />
+      </CaptureStateOnStart>
+    </EventProvider>
+    <Profile Id="PerfZYCPU.Verbose.Memory" Name="PerfZYCPU" Description="CPU sampling and thread scheduling" LoggingMode="Memory" DetailLevel="Verbose">
+      <Collectors>
+        <SystemCollectorId Value="PerfZYKernel">
+          <SystemProviderId Value="PerfZYCPUEvents" />
+        </SystemCollectorId>
+      </Collectors>
+    </Profile>
+    <Profile Id="PerfZYGPU.Verbose.Memory" Name="PerfZYGPU" Description="Graphics activity and CPU sampling" LoggingMode="Memory" DetailLevel="Verbose">
+      <Collectors>
+        <SystemCollectorId Value="PerfZYKernel">
+          <SystemProviderId Value="PerfZYCPUEvents" />
+        </SystemCollectorId>
+        <EventCollectorId Value="PerfZYGraphics">
+          <EventProviders>
+            <EventProviderId Value="PerfZYDxgKrnl" />
+          </EventProviders>
+        </EventCollectorId>
+      </Collectors>
+    </Profile>
+  </Profiles>
+</WindowsPerformanceRecorder>
